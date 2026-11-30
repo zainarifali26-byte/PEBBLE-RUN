@@ -22,6 +22,7 @@ Pebble Run is an original game: the dragon, the art, the sound and the music are
 - **Sound:** every effect, the roar and the background music are synthesised live with the Web Audio API.
 - **App shell:** installable (manifest with icons and screenshots), full screen, and fully offline through a service worker that stores every game file on the first visit.
 - **Phones first:** big jump, fire and duck buttons under the track on tall phones, a one-row title layout on landscape phones, and safe-area support for notches.
+- **A locked note from the maker.** A small key button at the side of the title screen opens a password-protected card. The card text is encrypted (PBKDF2 + AES-256-GCM), so neither the text nor the password is in the source.
 - **Accessible:** keyboard play, visible focus, a reduce-motion setting (no shake or flashes), labelled controls and screen-reader announcements for results.
 
 ## Smoothness
@@ -54,6 +55,8 @@ src/game/Game.js         loop, physics, spawning, collisions, fire breath, close
 src/game/World.js        sky, sun and moon, stars, parallax layers, ground
 src/game/pebble-draw.js  the dragon, drawn with canvas paths and 3D-style shading (also used for previews and icons)
 src/game/missions.js     daily missions and the daily gift
+src/motion.js            shared UI motion helpers (squash, stagger, shake, celebrate) with reduced-motion support
+src/secret.js            the encrypted creator card and its unlock
 src/game/obstacles.js, items.js, Particles.js, Sound.js, palette.js, skins.js, trophies.js, store.js, util.js
 public/fonts/            Fredoka (SIL Open Font License), self-hosted so it works offline
 tools/icon.html          dev tool that renders the app icons with the same drawing code

@@ -8,6 +8,8 @@ import { load, save, defaults } from "./game/store.js";
 import { drawPebble } from "./game/pebble-draw.js";
 import { POWER_COLOR } from "./game/items.js";
 import { fmt, shortDate } from "./game/util.js";
+import { unlockSecret } from "./secret.js";
+import { anim, squash, stagger, shake, celebrate, EASE, DUR } from "./motion.js";
 import { dailyMissions, missionText, missionReward, applyRun, today, GIFT } from "./game/missions.js";
 
 const $ = (s) => document.querySelector(s);
@@ -459,8 +461,8 @@ addEventListener("blur", pauseGame);
 // ---------- Sheets ----------
 let sheet = null;
 let sheetReturn = null;
-const behind = [el.title, el.pause, el.over, el.hud];
-const renderers = { "#shopSheet": renderShop, "#trophySheet": renderTrophies, "#settingsSheet": syncSettings, "#missionSheet": renderMissions };
+const behind = [el.title, el.pause, el.over, el.hud, $("#secretBtn")];
+const renderers = { "#shopSheet": renderShop, "#trophySheet": renderTrophies, "#settingsSheet": syncSettings, "#missionSheet": renderMissions, "#secretSheet": resetSecret };
 
 function openSheet(id, from) {
   renderers[id]?.();
@@ -468,13 +470,26 @@ function openSheet(id, from) {
   sheetReturn = from || document.activeElement;
   sheet.hidden = false;
   for (const s of behind) s.inert = true;
-  sheet.querySelector("[data-close]")?.focus();
+  // Follow-through: backdrop fades, the card lands with a small overshoot, its parts follow.
+  const card = sheet.querySelector(".card");
+  anim(sheet, [{ opacity: 0 }, { opacity: 1 }], { duration: DUR.base, easing: EASE.out });
+  anim(card, [{ opacity: 0, transform: "translateY(24px) scale(.96)" }, { opacity: 1, transform: "translateY(-3px)", offset: 0.7 }, { opacity: 1, transform: "none" }], { duration: 460, easing: EASE.out });
+  stagger([...card.children].filter((c) => !c.hidden), 45);
+  (sheet.querySelector("[data-autofocus]") || sheet.querySelector("[data-close]"))?.focus();
 }
 
 function closeSheet() {
   if (!sheet) return;
-  sheet.hidden = true;
+  const closing = sheet;
   sheet = null;
+  const done = () => {
+    closing.hidden = true;
+    if (closing.id === "secretSheet") resetSecret();
+  };
+  const out = anim(closing.querySelector(".card"), [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(12px) scale(.98)" }], { duration: 200, easing: EASE.in });
+  anim(closing, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: EASE.in });
+  if (out) out.finished.then(done, () => {});
+  else done();
   for (const s of behind) s.inert = false;
   if (mode === "title") refreshTitle();
   if (mode === "over") $("#reviveBtn").hidden = !lastRun || lastRun.revived || data.gems < REVIVE_COST;
@@ -657,6 +672,7 @@ document.querySelectorAll("[data-setting]").forEach((input) => {
     data.settings[key] = input.checked;
     save(data);
     if (key === "sound") sound.setSfx(input.checked);
+    if (key === "reducedMotion") document.documentElement.classList.toggle("reduce-motion", input.checked);
     if (key === "music") {
       sound.unlock();
       sound.musicOn = input.checked;
@@ -726,6 +742,87 @@ if (document.fullscreenEnabled && !standalone) {
     else document.documentElement.requestFullscreen?.().catch(() => {});
   });
 }
+
+document.documentElement.classList.toggle("reduce-motion", !!data.settings.reducedMotion);
+document.querySelectorAll("[data-squash]").forEach(squash);
+
+// ---------- Locked creator card ----------
+const secretForm = $("#secretForm");
+const secretPass = $("#secretPass");
+const secretError = $("#secretError");
+const secretSubmit = $("#secretSubmit");
+const secretReveal = $("#secretReveal");
+let secretBusy = false;
+
+function resetSecret() {
+  secretForm.hidden = false;
+  secretReveal.hidden = true;
+  secretReveal.replaceChildren();
+  secretPass.value = "";
+  secretPass.removeAttribute("aria-invalid");
+  secretError.textContent = "";
+  $("#secretTitle").textContent = "Locked";
+}
+
+function secretFail(message) {
+  secretError.textContent = message;
+  secretPass.setAttribute("aria-invalid", "true");
+  shake(secretPass);
+  sound.deny();
+  secretPass.focus();
+  secretPass.select();
+}
+
+function showCreator(c) {
+  sound.power();
+  if (data.settings.vibration) navigator.vibrate?.(10);
+  $("#secretTitle").textContent = c.title;
+  secretForm.hidden = true;
+  const badge = make("div", "creator__badge");
+  const cv = make("canvas");
+  cv.width = 320;
+  cv.height = 240;
+  cv.setAttribute("aria-hidden", "true");
+  drawPreview(cv, skinById(data.skin));
+  badge.append(cv);
+  const facts = make("ul", "creator__facts");
+  for (const f of c.facts) facts.append(make("li", "", f));
+  const link = make("a", "creator__link", "See his work: zainaliarif.com");
+  link.href = c.link;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  secretReveal.replaceChildren(badge, make("h3", "creator__name", c.name), facts, ...c.lines.map((l) => make("p", "", l)), make("p", "", c.also), link);
+  secretReveal.hidden = false;
+  celebrate(badge);
+  stagger([...secretReveal.children].slice(1), 60);
+  $("#secretTitle").focus();
+}
+
+secretForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (secretBusy) return;
+  if (!secretPass.value.trim()) {
+    secretFail("Type the password first.");
+    return;
+  }
+  sound.unlock();
+  secretBusy = true;
+  secretSubmit.disabled = true;
+  secretSubmit.textContent = "Checking...";
+  let content = null;
+  let broken = false;
+  try {
+    content = await unlockSecret(secretPass.value);
+  } catch {
+    broken = true;
+  }
+  secretBusy = false;
+  secretSubmit.disabled = false;
+  secretSubmit.textContent = "Unlock";
+  if (broken) secretFail("This browser can't open the note. Try Chrome or Safari.");
+  else if (!content) secretFail("Wrong password. Try again.");
+  else showCreator(content);
+});
 
 if (coarse) $("#hint").textContent = "Tap to jump, swipe down to duck, flame button to breathe fire.";
 refreshTitle();

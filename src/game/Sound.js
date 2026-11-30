@@ -183,6 +183,10 @@ export class Sound {
     [659.25, 987.77, 1318.5].forEach((f, i) => this.tone(f, 0.22, { type: "triangle", vol: 0.12, when: i * 0.05 }));
   }
 
+  deny() {
+    this.tone(240, 0.12, { type: "triangle", slide: 170, vol: 0.12 });
+  }
+
   whoosh() {
     this.noise(0.5, { hp: 900, vol: 0.14 });
     this.tone(300, 0.45, { type: "sine", slide: 900, vol: 0.06 });

@@ -46,6 +46,7 @@
       <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z" /></symbol>
       <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r="0.8" fill="currentColor" /></symbol>
       <symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="1.5" /><path d="M3 9h18M12 9v11M12 9c-1.5-3.5-6-4.5-6-1.8C6 9 9.5 9 12 9zm0 0c1.5-3.5 6-4.5 6-1.8C18 9 14.5 9 12 9z" /></symbol>
+      <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5" /><path d="M11.2 11.8 20 3M16.5 6.5l2.5 2.5M14 9l2 2" /></symbol>
       <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></symbol>
     </svg>
 
@@ -80,7 +81,7 @@
           <p class="tagline">A fierce little dragon. A very long run.</p>
         </div>
         <div class="title__actions">
-          <button class="btn btn--play" id="playBtn" type="button"><svg class="ico"><use href="#i-play" /></svg>Play</button>
+          <button class="btn btn--play" id="playBtn" type="button" data-squash><svg class="ico"><use href="#i-play" /></svg>Play</button>
           <div class="title__row">
             <button class="btn btn--ghost" type="button" data-sheet="#shopSheet"><svg class="ico"><use href="#i-shirt" /></svg><span class="lbl">Looks</span></button>
             <button class="btn btn--ghost" type="button" data-sheet="#missionSheet"><svg class="ico"><use href="#i-target" /></svg><span class="lbl">Missions</span><span class="dot-badge" id="missionBadge" hidden></span></button>
@@ -91,11 +92,14 @@
         </div>
       </section>
 
+      <!-- Hidden creator card: opened from a small key button at the side of the title screen -->
+      <button class="secret-btn" id="secretBtn" type="button" data-sheet="#secretSheet" data-squash aria-haspopup="dialog" aria-label="Locked note"><svg class="ico"><use href="#i-key" /></svg></button>
+
       <!-- Pause -->
       <section class="screen screen--dim" id="pauseScreen" aria-labelledby="pauseTitle" hidden>
         <div class="card card--narrow">
           <h2 class="card__title" id="pauseTitle">Paused</h2>
-          <button class="btn btn--play btn--block" id="resumeBtn" type="button"><svg class="ico"><use href="#i-play" /></svg>Resume</button>
+          <button class="btn btn--play btn--block" id="resumeBtn" type="button" data-squash><svg class="ico"><use href="#i-play" /></svg>Resume</button>
           <div class="card__row">
             <button class="btn btn--block" id="restartBtn" type="button"><svg class="ico"><use href="#i-restart" /></svg>Restart</button>
             <button class="btn btn--block" id="homeBtn" type="button"><svg class="ico"><use href="#i-home" /></svg>Home</button>
@@ -118,7 +122,7 @@
             <div><dt>Gems</dt><dd id="overGems">0</dd></div>
             <div><dt>Burned</dt><dd id="overBurned">0</dd></div>
           </dl>
-          <button class="btn btn--play btn--block" id="againBtn" type="button"><svg class="ico"><use href="#i-restart" /></svg>Run again</button>
+          <button class="btn btn--play btn--block" id="againBtn" type="button" data-squash><svg class="ico"><use href="#i-restart" /></svg>Run again</button>
           <button class="btn btn--revive btn--block" id="reviveBtn" type="button" hidden><svg class="ico"><use href="#i-heart" /></svg>Keep going <span class="cost"><svg class="ico ico--gem"><use href="#i-gem" /></svg>25</span></button>
           <div class="card__row">
             <button class="btn btn--block" id="overHomeBtn" type="button"><svg class="ico"><use href="#i-home" /></svg>Home</button>
@@ -154,6 +158,25 @@
           <ol class="top-runs" id="topRuns"></ol>
           <h3 class="sheet__sub">Trophies</h3>
           <ul class="trophies" id="trophyList"></ul>
+        </div>
+      </section>
+
+      <!-- Locked creator card -->
+      <section class="sheet" id="secretSheet" role="dialog" aria-modal="true" aria-labelledby="secretTitle" hidden>
+        <div class="card card--sheet card--narrow">
+          <div class="sheet__head">
+            <h2 class="card__title" id="secretTitle" tabindex="-1">Locked</h2>
+            <button class="icon-btn icon-btn--ink" type="button" data-close aria-label="Close"><svg class="ico"><use href="#i-close" /></svg></button>
+          </div>
+          <form class="secret" id="secretForm" novalidate>
+            <div class="secret__lock" aria-hidden="true"><svg class="ico"><use href="#i-lock" /></svg></div>
+            <p class="sheet__intro">This note is locked. Enter the password to open it.</p>
+            <label class="sr-only" for="secretPass">Password</label>
+            <input class="secret__input" id="secretPass" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Password" aria-describedby="secretError" data-autofocus />
+            <p class="secret__error" id="secretError" role="status" aria-live="polite"></p>
+            <button class="btn btn--play btn--block" id="secretSubmit" type="submit" data-squash>Unlock</button>
+          </form>
+          <div class="creator" id="secretReveal" hidden></div>
         </div>
       </section>
 
