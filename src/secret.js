@@ -12,6 +12,21 @@ const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 // Spaces and letter case are ignored, so "Tayyab Zain" typed on a phone still works.
 export const normalize = (pw) => pw.replace(/\s+/g, "").toUpperCase();
 
+// Extra-life code: only a salted PBKDF2 hash is stored, never the code itself.
+const LIFE_CODE = { salt: "FMiYYMb1ucMJVqQgpLddVA==", hash: "HAFbp57pQjmiLfWODzJkoq/9XvD5IydoImY5pSjNPEo=" };
+export const CODE_LIVES = 3; // per run
+
+/** Resolves to true when the code is right. Spaces are ignored. */
+export async function checkLifeCode(code) {
+  if (!window.crypto?.subtle) throw new Error("no-crypto");
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(code.replace(/\s+/g, "")), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: bytes(LIFE_CODE.salt), iterations: 120000, hash: "SHA-256" }, base, 256));
+  const want = bytes(LIFE_CODE.hash);
+  let diff = bits.length ^ want.length;
+  for (let i = 0; i < want.length; i++) diff |= bits[i] ^ want[i];
+  return diff === 0;
+}
+
 /** Resolves to the card's content, or null when the password is wrong. */
 export async function unlockSecret(password) {
   if (!window.crypto?.subtle) throw new Error("no-crypto");

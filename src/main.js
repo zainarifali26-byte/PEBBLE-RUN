@@ -8,8 +8,8 @@ import { load, save, defaults } from "./game/store.js";
 import { drawPebble } from "./game/pebble-draw.js";
 import { POWER_COLOR } from "./game/items.js";
 import { fmt, shortDate } from "./game/util.js";
-import { unlockSecret } from "./secret.js";
-import { anim, squash, stagger, shake, celebrate, EASE, DUR } from "./motion.js";
+import { unlockSecret, checkLifeCode, CODE_LIVES } from "./secret.js";
+import { anim, squash, stagger, shake, celebrate, reduced, EASE, DUR } from "./motion.js";
 import { dailyMissions, missionText, missionReward, applyRun, today, GIFT } from "./game/missions.js";
 
 const $ = (s) => document.querySelector(s);
@@ -312,6 +312,7 @@ function gameOver(r) {
   $("#overBurned").textContent = fmt(r.burned);
   $("#overBadge").hidden = !(newBest && prevBest > 0);
   $("#reviveBtn").hidden = r.revived || data.gems < REVIVE_COST;
+  $("#codeBtn").hidden = game.run.codeLives >= CODE_LIVES;
   showScreen("over");
   el.live.textContent = `Run over. Score ${r.score}. Best ${data.best}.`;
   if (newBest && prevBest > 0) {
@@ -462,7 +463,7 @@ addEventListener("blur", pauseGame);
 let sheet = null;
 let sheetReturn = null;
 const behind = [el.title, el.pause, el.over, el.hud, $("#secretBtn")];
-const renderers = { "#shopSheet": renderShop, "#trophySheet": renderTrophies, "#settingsSheet": syncSettings, "#missionSheet": renderMissions, "#secretSheet": resetSecret };
+const renderers = { "#shopSheet": renderShop, "#trophySheet": renderTrophies, "#settingsSheet": syncSettings, "#missionSheet": renderMissions, "#secretSheet": resetSecret, "#codeSheet": resetCode };
 
 function openSheet(id, from) {
   renderers[id]?.();
@@ -822,6 +823,75 @@ secretForm.addEventListener("submit", async (e) => {
   if (broken) secretFail("This browser can't open the note. Try Chrome or Safari.");
   else if (!content) secretFail("Wrong password. Try again.");
   else showCreator(content);
+});
+
+// ---------- Extra-life code (up to CODE_LIVES per run) ----------
+const codeForm = $("#codeForm");
+const codeInput = $("#codeInput");
+const codeError = $("#codeError");
+const codeSubmit = $("#codeSubmit");
+let codeBusy = false;
+
+function resetCode() {
+  const left = CODE_LIVES - game.run.codeLives;
+  $("#codeLeft").textContent = left === 1 ? "1 code left this run" : `${left} codes left this run`;
+  codeInput.value = "";
+  codeInput.removeAttribute("aria-invalid");
+  codeError.textContent = "";
+  codeSubmit.disabled = false;
+  codeSubmit.textContent = "Use code";
+}
+
+function codeFail(message) {
+  codeError.textContent = message;
+  codeInput.setAttribute("aria-invalid", "true");
+  shake(codeInput);
+  sound.deny();
+  codeInput.focus();
+  codeInput.select();
+}
+
+codeForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (codeBusy) return;
+  if (game.state !== "over" || game.run.codeLives >= CODE_LIVES) {
+    codeFail("No more codes in this run.");
+    return;
+  }
+  if (!codeInput.value.trim()) {
+    codeFail("Type the code first.");
+    return;
+  }
+  sound.unlock();
+  codeBusy = true;
+  codeSubmit.disabled = true;
+  codeSubmit.textContent = "Checking...";
+  let ok = false;
+  let broken = false;
+  try {
+    ok = await checkLifeCode(codeInput.value);
+  } catch {
+    broken = true;
+  }
+  codeBusy = false;
+  codeSubmit.disabled = false;
+  codeSubmit.textContent = "Use code";
+  if (broken) return codeFail("This browser can't check the code. Try Chrome or Safari.");
+  if (!ok) return codeFail("Wrong code. Try again.");
+  // Right code: celebrate, then continue the run from where it stopped.
+  codeSubmit.disabled = true;
+  codeSubmit.textContent = "Extra life!";
+  sound.power();
+  if (data.settings.vibration) navigator.vibrate?.(10);
+  celebrate($("#codeIcon"));
+  setTimeout(() => {
+    closeSheet();
+    sound.startMusic();
+    game.revive(true);
+    const left = CODE_LIVES - game.run.codeLives;
+    showScreen("playing");
+    toast(left ? `Extra life! ${left} code${left === 1 ? "" : "s"} left this run` : "Extra life! That was the last code for this run", "heart");
+  }, reduced() ? 0 : 650);
 });
 
 if (coarse) $("#hint").textContent = "Tap to jump, swipe down to duck, flame button to breathe fire.";

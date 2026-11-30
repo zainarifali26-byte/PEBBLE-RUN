@@ -22,6 +22,7 @@ Pebble Run is an original game: the dragon, the art, the sound and the music are
 - **Sound:** every effect, the roar and the background music are synthesised live with the Web Audio API.
 - **App shell:** installable (manifest with icons and screenshots), full screen, and fully offline through a service worker that stores every game file on the first visit.
 - **Phones first:** big jump, fire and duck buttons under the track on tall phones, a one-row title layout on landscape phones, and safe-area support for notches.
+- **Extra-life code.** After a crash, a small key button on the game-over card asks for a code. The right code gives one more life and the run continues from where it stopped, up to 3 times per run. Only a salted PBKDF2 hash of the code is in the source.
 - **A locked note from the maker.** A small key button at the side of the title screen opens a password-protected card. The card text is encrypted (PBKDF2 + AES-256-GCM), so neither the text nor the password is in the source.
 - **Accessible:** keyboard play, visible focus, a reduce-motion setting (no shake or flashes), labelled controls and screen-reader announcements for results.
 

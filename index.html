@@ -114,6 +114,7 @@
       <!-- Game over -->
       <section class="screen screen--dim" id="overScreen" aria-labelledby="overTitle" hidden>
         <div class="card card--over">
+          <button class="code-btn" id="codeBtn" type="button" data-sheet="#codeSheet" data-squash aria-haspopup="dialog" aria-label="Use a code for one more life"><svg class="ico"><use href="#i-key" /></svg></button>
           <p class="badge" id="overBadge" hidden>New best!</p>
           <h2 class="card__title" id="overTitle">Ouch!</h2>
           <p class="big-score"><span class="sr-only">Score </span><b id="overScore">0</b></p>
@@ -177,6 +178,25 @@
             <button class="btn btn--play btn--block" id="secretSubmit" type="submit" data-squash>Unlock</button>
           </form>
           <div class="creator" id="secretReveal" hidden></div>
+        </div>
+      </section>
+
+      <!-- Extra-life code -->
+      <section class="sheet" id="codeSheet" role="dialog" aria-modal="true" aria-labelledby="codeTitle" hidden>
+        <div class="card card--sheet card--narrow">
+          <div class="sheet__head">
+            <h2 class="card__title" id="codeTitle">One more life</h2>
+            <button class="icon-btn icon-btn--ink" type="button" data-close aria-label="Close"><svg class="ico"><use href="#i-close" /></svg></button>
+          </div>
+          <form class="secret" id="codeForm" novalidate>
+            <div class="secret__lock" id="codeIcon" aria-hidden="true"><svg class="ico"><use href="#i-heart" /></svg></div>
+            <p class="sheet__intro">Enter the code to keep running from right where you stopped.</p>
+            <p class="code-left" id="codeLeft">3 codes left this run</p>
+            <label class="sr-only" for="codeInput">Code</label>
+            <input class="secret__input" id="codeInput" type="password" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Code" aria-describedby="codeError codeLeft" data-autofocus />
+            <p class="secret__error" id="codeError" role="status" aria-live="polite"></p>
+            <button class="btn btn--play btn--block" id="codeSubmit" type="submit" data-squash>Use code</button>
+          </form>
         </div>
       </section>
 

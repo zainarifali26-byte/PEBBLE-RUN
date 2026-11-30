@@ -1326,6 +1326,39 @@ input {
   background: var(--gold);
 }
 
+/* ===== Extra-life code ===== */
+.card--over {
+  position: relative;
+}
+.code-btn {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--card-2);
+  color: var(--ink-2);
+  font-size: 17px;
+  cursor: pointer;
+}
+.code-btn:hover,
+.code-btn:focus-visible {
+  background: #ecdfcb;
+  color: var(--accent-deep);
+}
+.code-btn:focus-visible {
+  outline-color: var(--ink);
+}
+.code-left {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 /* ===== Layout by screen shape ===== */
 /* Tall phones: buttons sit in the earth under the running line; touch buttons are bigger. */
 @media (max-aspect-ratio: 4/5) {

@@ -166,7 +166,7 @@ export class Game {
     this.input.pressed = this.input.held = this.input.duck = false;
     this.run = {
       gems: 0, jumps: 0, ducked: 0, shieldSaves: 0, powers: 0, revived: false, time: 0, sawDawn: false,
-      distance: 0, bonus: 0, burned: 0, near: 0, fire: 0, fireUses: 0, passedBest: false,
+      distance: 0, bonus: 0, burned: 0, near: 0, fire: 0, fireUses: 0, passedBest: false, codeLives: 0,
     };
     this.nextMilestone = 500;
     this.combo = 0;
@@ -227,7 +227,8 @@ export class Game {
     return true;
   }
 
-  revive() {
+  // byCode: an extra life from the secret code (counted separately from the gem revive).
+  revive(byCode = false) {
     if (this.state !== "over") return;
     const p = this.player;
     Object.assign(p, { dead: false, y: 0, vy: 0, ground: true, inv: 2.2, sx: 1, sy: 1, duckT: 0, fire: 0, jaw: 0 });
@@ -235,7 +236,8 @@ export class Game {
     const safe = p.x + this.speed * 1.6 + 120;
     this.obstacles = this.obstacles.filter((o) => o.x > safe);
     this.distToNext = Math.max(this.distToNext, 160);
-    this.run.revived = true;
+    if (byCode) this.run.codeLives++;
+    else this.run.revived = true;
     this.state = "playing";
     this.fx.add("ring", p.x + 4, this.view.ground - 30, 0, 0, 0.7, 34, "#ffffff");
   }
