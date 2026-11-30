@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pebble Run icon renderer</title>
+    <style>
+      body { margin: 0; background: #333; }
+    </style>
+  </head>
+  <body>
+    <!-- Dev tool: open /tools/icon.html?size=512&mask=1 with `npm run dev`; window.iconData holds the PNG. -->
+    <canvas id="c"></canvas>
+    <script type="module">
+      import { drawPebble } from "../src/game/pebble-draw.js";
+      import { SKINS } from "../src/game/skins.js";
+
+      const q = new URLSearchParams(location.search);
+      const size = +(q.get("size") || 512);
+      const mask = q.get("mask") === "1";
+      const c = document.getElementById("c");
+      c.width = c.height = size;
+      const ctx = c.getContext("2d");
+      const u = size / 100;
+      ctx.scale(u, u);
+      // Maskable icons get a full-bleed background; normal ones a rounded square.
+      const r = mask ? 0 : 22;
+      ctx.beginPath();
+      ctx.roundRect(0, 0, 100, 100, r);
+      ctx.clip();
+      const sky = ctx.createLinearGradient(0, 0, 0, 100);
+      sky.addColorStop(0, "#4a5bc6");
+      sky.addColorStop(0.55, "#c67ba3");
+      sky.addColorStop(1, "#ffa86e");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 100, 100);
+      const glow = ctx.createRadialGradient(70, 44, 4, 70, 44, 34);
+      glow.addColorStop(0, "rgba(255,236,190,0.9)");
+      glow.addColorStop(1, "rgba(255,236,190,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 100, 100);
+      ctx.fillStyle = "#fff6dc";
+      ctx.beginPath();
+      ctx.arc(70, 44, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#9c4e52";
+      ctx.beginPath();
+      ctx.moveTo(0, 74);
+      ctx.quadraticCurveTo(30, 62, 55, 70);
+      ctx.quadraticCurveTo(80, 76, 100, 66);
+      ctx.lineTo(100, 100);
+      ctx.lineTo(0, 100);
+      ctx.fill();
+      ctx.fillStyle = "#d9825f";
+      ctx.fillRect(0, 78, 100, 22);
+      ctx.fillStyle = "#f2a07a";
+      ctx.fillRect(0, 77, 100, 2);
+      ctx.save();
+      const k = mask ? 1.05 : 1.25;
+      ctx.translate(mask ? 50 : 49, 78);
+      ctx.scale(k, k);
+      ctx.fillStyle = "rgba(20,10,30,0.2)";
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 17, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawPebble(ctx, SKINS[0], { run: 0.9, wind: 1 }, 0.3);
+      ctx.restore();
+      window.iconData = c.toDataURL("image/png");
+    </script>
+  </body>
+</html>

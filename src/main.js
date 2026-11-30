@@ -1,0 +1,617 @@
+// Pebble Run: wires the game to the screens, controls, saved progress and the installable app shell.
+import "./style.css";
+import { Game, POWER_TIME } from "./game/Game.js";
+import { Sound } from "./game/Sound.js";
+import { SKINS, skinById } from "./game/skins.js";
+import { TROPHIES } from "./game/trophies.js";
+import { load, save, defaults } from "./game/store.js";
+import { drawPebble } from "./game/pebble-draw.js";
+import { POWER_COLOR } from "./game/items.js";
+
+const $ = (s) => document.querySelector(s);
+const REVIVE_COST = 25;
+const POWER_NAMES = { shield: "Shield: one free hit", magnet: "Magnet: gems come to you", wings: "Wings: double jump" };
+const OUCH = ["Ouch!", "Bonk!", "So close!", "Oof!", "Whoops!"];
+
+let data = load();
+const params = new URLSearchParams(location.search);
+const coarse = matchMedia("(pointer: coarse)").matches;
+const sound = new Sound(data.settings);
+
+const el = {
+  app: $("#app"),
+  hud: $("#hud"),
+  score: $("#score"),
+  best: $("#hudBest"),
+  gems: $("#hudGems"),
+  powers: $("#powers"),
+  title: $("#titleScreen"),
+  pause: $("#pauseScreen"),
+  over: $("#overScreen"),
+  touch: $("#touch"),
+  toast: $("#toast"),
+  milestone: $("#milestone"),
+  live: $("#live"),
+};
+
+const pad = (n) => String(n).padStart(5, "0");
+const fmt = (n) => Math.round(n).toLocaleString("en-US");
+
+function icon(name, cls = "ico") {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", cls);
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(ns, "use");
+  use.setAttribute("href", `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
+function make(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+// ---------- Feedback ----------
+let toastTimer = 0;
+function toast(text, iconName) {
+  el.toast.replaceChildren();
+  if (iconName) el.toast.append(icon(iconName));
+  el.toast.append(text);
+  el.toast.classList.add("is-on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.toast.classList.remove("is-on"), 2200);
+}
+
+function milestone(n) {
+  if (data.settings.reducedMotion) return;
+  el.milestone.textContent = fmt(n);
+  el.milestone.classList.remove("is-on");
+  void el.milestone.offsetWidth;
+  el.milestone.classList.add("is-on");
+}
+
+// ---------- Trophies ----------
+function unlockTrophies() {
+  for (const t of TROPHIES) {
+    if (data.trophies[t.id] || t.value(data) < t.goal) continue;
+    data.trophies[t.id] = Date.now();
+    toast(`Trophy unlocked: ${t.name}`, "trophy");
+  }
+}
+
+function checkScoreTrophies(score) {
+  for (const id of ["s500", "s1500", "s3000"]) {
+    const t = TROPHIES.find((x) => x.id === id);
+    if (!data.trophies[id] && score >= t.goal) {
+      data.trophies[id] = Date.now();
+      save(data);
+      toast(`Trophy unlocked: ${t.name}`, "trophy");
+    }
+  }
+}
+
+// ---------- HUD ----------
+const shown = { score: -1, powers: "", beat: false };
+function hudFrame(g) {
+  if (g.state !== "playing" && g.state !== "dying") return;
+  if (g.score !== shown.score) {
+    shown.score = g.score;
+    el.score.textContent = pad(g.score);
+    if (!shown.beat && data.best > 0 && g.score > data.best) {
+      shown.beat = true;
+      el.hud.classList.add("is-best");
+      toast("New best! Keep going", "trophy");
+    }
+    checkScoreTrophies(g.score);
+  }
+  const p = g.player;
+  const list = [];
+  if (p.shield) list.push(["shield", 1]);
+  if (p.magnet > 0) list.push(["magnet", p.magnet / POWER_TIME]);
+  if (p.wings > 0) list.push(["wings", p.wings / POWER_TIME]);
+  const key = list.map((x) => x[0]).join();
+  if (key !== shown.powers) {
+    shown.powers = key;
+    el.powers.replaceChildren(
+      ...list.map(([kind]) => {
+        const s = make("span", "power");
+        s.style.setProperty("--c", POWER_COLOR[kind]);
+        s.append(icon(kind === "wings" ? "feather" : kind), make("span", "sr-only", kind));
+        return s;
+      }),
+    );
+  }
+  list.forEach(([, v], i) => el.powers.children[i]?.style.setProperty("--p", v.toFixed(3)));
+}
+
+// ---------- Game ----------
+const game = new Game($("#game"), {
+  sound,
+  settings: data.settings,
+  skin: skinById(data.skin),
+  autopilot: params.has("demo"),
+  onResize(v) {
+    el.app.style.setProperty("--ground", `${v.ground * v.scale}px`);
+  },
+  onFrame: hudFrame,
+  onGem(n) {
+    el.gems.textContent = n;
+  },
+  onPower(kind) {
+    toast(POWER_NAMES[kind], kind === "wings" ? "feather" : kind);
+  },
+  onMilestone: milestone,
+  onDawn() {
+    toast("You made it through the night!", "trophy");
+  },
+  onOver: gameOver,
+});
+
+// ---------- Screens ----------
+let mode = "title";
+let counted = {};
+let lastRun = null;
+let overAt = 0;
+
+function showScreen(name) {
+  mode = name;
+  el.app.dataset.mode = name;
+  el.title.hidden = name !== "title";
+  el.pause.hidden = name !== "paused";
+  el.over.hidden = name !== "over";
+  el.hud.hidden = !(name === "playing" || name === "paused");
+  el.touch.hidden = !(name === "playing" && coarse && data.settings.touch);
+  if (name === "playing") document.activeElement?.blur?.();
+  if (name === "paused") $("#resumeBtn").focus();
+  if (name === "over") $("#againBtn").focus();
+  if (name === "title") refreshTitle();
+}
+
+function refreshTitle() {
+  $("#titleBest").textContent = fmt(data.best);
+  $("#titleGems").textContent = fmt(data.gems);
+}
+
+function startRun() {
+  sound.unlock();
+  sound.startMusic();
+  counted = {};
+  shown.score = -1;
+  shown.beat = false;
+  shown.powers = "";
+  el.powers.replaceChildren();
+  el.hud.classList.remove("is-best");
+  el.best.textContent = pad(data.best);
+  el.gems.textContent = "0";
+  el.score.textContent = pad(0);
+  game.setSkin(skinById(data.skin));
+  game.start();
+  showScreen("playing");
+}
+
+function pauseGame() {
+  if (mode !== "playing" || game.state !== "playing") return;
+  game.pause();
+  sound.stopMusic();
+  showScreen("paused");
+}
+
+function resumeGame() {
+  if (mode !== "paused") return;
+  sound.unlock();
+  sound.startMusic();
+  game.resume();
+  showScreen("playing");
+}
+
+function goHome() {
+  sound.stopMusic();
+  game.toTitle();
+  showScreen("title");
+}
+
+function gameOver(r) {
+  lastRun = r;
+  overAt = performance.now();
+  const prevBest = data.best;
+  // A revived run reports its totals again, so only the new part is added.
+  const add = (k) => r[k] - (counted[k] || 0);
+  const gems = add("gems");
+  data.gems += gems;
+  data.totalGems += gems;
+  data.jumps += add("jumps");
+  data.ducked += add("ducked");
+  data.shieldSaves += add("shieldSaves");
+  data.distance += add("distance");
+  data.time += add("time");
+  if (!counted.run) data.runs++;
+  counted = { ...r, run: true };
+  const newBest = r.score > prevBest;
+  if (newBest) data.best = r.score;
+  data.bestGems = Math.max(data.bestGems, r.gems);
+  if (r.sawDawn) data.sawDawn = true;
+  unlockTrophies();
+  save(data);
+
+  $("#overTitle").textContent = newBest && prevBest > 0 ? "New record!" : OUCH[(Math.random() * OUCH.length) | 0];
+  $("#overScore").textContent = fmt(r.score);
+  $("#overBest").textContent = fmt(data.best);
+  $("#overGems").textContent = `+${r.gems}`;
+  $("#overJumps").textContent = fmt(r.jumps);
+  $("#overBadge").hidden = !(newBest && prevBest > 0);
+  $("#reviveBtn").hidden = r.revived || data.gems < REVIVE_COST;
+  showScreen("over");
+  el.live.textContent = `Run over. Score ${r.score}. Best ${data.best}.`;
+  if (newBest && prevBest > 0) {
+    sound.best();
+    game.celebrate();
+  }
+}
+
+function revive() {
+  if (data.gems < REVIVE_COST) return;
+  data.gems -= REVIVE_COST;
+  save(data);
+  sound.unlock();
+  sound.startMusic();
+  game.revive();
+  showScreen("playing");
+}
+
+async function share() {
+  const score = lastRun ? lastRun.score : data.best;
+  const text = `I scored ${fmt(score)} in Pebble Run. Can you beat it?`;
+  const url = location.origin;
+  try {
+    if (navigator.share) await navigator.share({ title: "Pebble Run", text, url });
+    else {
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      toast("Copied. Paste it anywhere to challenge a friend.");
+    }
+  } catch {
+    /* share cancelled */
+  }
+}
+
+$("#playBtn").addEventListener("click", startRun);
+$("#againBtn").addEventListener("click", startRun);
+$("#restartBtn").addEventListener("click", startRun);
+$("#resumeBtn").addEventListener("click", resumeGame);
+$("#homeBtn").addEventListener("click", goHome);
+$("#overHomeBtn").addEventListener("click", goHome);
+$("#reviveBtn").addEventListener("click", revive);
+$("#shareBtn").addEventListener("click", share);
+$("#pauseBtn").addEventListener("click", pauseGame);
+
+// ---------- Keyboard ----------
+const JUMP = new Set(["Space", "ArrowUp", "KeyW"]);
+const DUCK = new Set(["ArrowDown", "KeyS"]);
+
+addEventListener("keydown", (e) => {
+  if (sheet) {
+    if (e.key === "Escape") closeSheet();
+    return;
+  }
+  const isJump = JUMP.has(e.code);
+  const isDuck = DUCK.has(e.code);
+  if (isJump || isDuck) {
+    if (mode === "playing") {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (isJump) game.press();
+      else game.setDuck(true);
+      return;
+    }
+    const onControl = e.target.closest?.("button, input, a");
+    if (isJump && !onControl && (mode === "title" || (mode === "over" && performance.now() - overAt > 500))) {
+      e.preventDefault();
+      startRun();
+    }
+    return;
+  }
+  if (e.key === "Escape" || e.code === "KeyP") {
+    if (mode === "playing") pauseGame();
+    else if (mode === "paused") resumeGame();
+  }
+});
+
+addEventListener("keyup", (e) => {
+  if (JUMP.has(e.code)) game.release();
+  if (DUCK.has(e.code)) game.setDuck(false);
+});
+
+// ---------- Touch and mouse on the world ----------
+const canvas = $("#game");
+let swipe = null;
+canvas.addEventListener("pointerdown", (e) => {
+  if (mode === "title") return startRun();
+  if (mode !== "playing") return;
+  e.preventDefault();
+  canvas.setPointerCapture?.(e.pointerId);
+  swipe = { id: e.pointerId, y: e.clientY, ducking: false };
+  game.press();
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!swipe || e.pointerId !== swipe.id || swipe.ducking) return;
+  if (e.clientY - swipe.y > 26) {
+    swipe.ducking = true;
+    game.release();
+    game.setDuck(true);
+  }
+});
+function endSwipe(e) {
+  if (!swipe || e.pointerId !== swipe.id) return;
+  game.release();
+  if (swipe.ducking) game.setDuck(false);
+  swipe = null;
+}
+canvas.addEventListener("pointerup", endSwipe);
+canvas.addEventListener("pointercancel", endSwipe);
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+function holdButton(btn, down, up) {
+  btn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    btn.setPointerCapture?.(e.pointerId);
+    btn.classList.add("is-down");
+    down();
+  });
+  const off = () => {
+    if (!btn.classList.contains("is-down")) return;
+    btn.classList.remove("is-down");
+    up();
+  };
+  btn.addEventListener("pointerup", off);
+  btn.addEventListener("pointercancel", off);
+  btn.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+holdButton($("#jumpBtn"), () => game.press(), () => game.release());
+holdButton($("#duckBtn"), () => game.setDuck(true), () => game.setDuck(false));
+
+// Pause when the app goes to the background.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    pauseGame();
+    sound.suspend();
+  } else {
+    sound.resume();
+  }
+});
+addEventListener("blur", pauseGame);
+
+// ---------- Sheets ----------
+let sheet = null;
+let sheetReturn = null;
+const behind = [el.title, el.pause, el.over, el.hud];
+const renderers = { "#shopSheet": renderShop, "#trophySheet": renderTrophies, "#settingsSheet": syncSettings };
+
+function openSheet(id, from) {
+  renderers[id]?.();
+  sheet = $(id);
+  sheetReturn = from || document.activeElement;
+  sheet.hidden = false;
+  for (const s of behind) s.inert = true;
+  sheet.querySelector("[data-close]")?.focus();
+}
+
+function closeSheet() {
+  if (!sheet) return;
+  sheet.hidden = true;
+  sheet = null;
+  for (const s of behind) s.inert = false;
+  if (mode === "title") refreshTitle();
+  if (mode === "over") $("#reviveBtn").hidden = !lastRun || lastRun.revived || data.gems < REVIVE_COST;
+  sheetReturn?.focus?.();
+}
+
+document.addEventListener("click", (e) => {
+  const opener = e.target.closest("[data-sheet]");
+  if (opener) {
+    sound.unlock();
+    openSheet(opener.dataset.sheet, opener);
+    return;
+  }
+  if (e.target.closest("[data-close]") || (sheet && e.target === sheet)) closeSheet();
+});
+
+// Outfits
+function drawPreview(cv, s) {
+  const c = cv.getContext("2d");
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, cv.width, cv.height);
+  c.setTransform(3.1, 0, 0, 3.1, cv.width * 0.5 + 6, cv.height * 0.84);
+  c.fillStyle = "rgba(30,24,56,0.14)";
+  c.beginPath();
+  c.ellipse(0, 1.5, 17, 3.4, 0, 0, Math.PI * 2);
+  c.fill();
+  drawPebble(c, s, { run: 0.6, wind: 0.8 }, 0.35);
+}
+
+function renderShop(focusId) {
+  $("#shopGems").textContent = fmt(data.gems);
+  const grid = $("#skinGrid");
+  grid.replaceChildren();
+  for (const s of SKINS) {
+    const owned = data.skins.includes(s.id);
+    const selected = data.skin === s.id;
+    const card = make("div", `skin${selected ? " is-selected" : ""}`);
+    const cv = make("canvas", "skin__art");
+    cv.width = 320;
+    cv.height = 240;
+    cv.setAttribute("aria-hidden", "true");
+    drawPreview(cv, s);
+    const btn = make("button", "btn btn--small");
+    btn.type = "button";
+    btn.dataset.skin = s.id;
+    if (selected) {
+      btn.classList.add("btn--done");
+      btn.append(icon("check"), "Wearing");
+      btn.disabled = true;
+    } else if (owned) {
+      btn.textContent = "Wear";
+      btn.setAttribute("aria-label", `Wear ${s.name}`);
+      btn.addEventListener("click", () => {
+        data.skin = s.id;
+        save(data);
+        game.setSkin(s);
+        sound.click();
+        renderShop(s.id);
+      });
+    } else {
+      const short = s.price - data.gems;
+      btn.append(icon(short > 0 ? "lock" : "gem", short > 0 ? "ico" : "ico ico--gem"), fmt(s.price));
+      btn.setAttribute("aria-label", short > 0 ? `${s.name}: ${fmt(s.price)} gems, you need ${fmt(short)} more` : `Unlock ${s.name} for ${fmt(s.price)} gems`);
+      btn.disabled = short > 0;
+      btn.addEventListener("click", () => {
+        if (data.gems < s.price) return;
+        data.gems -= s.price;
+        data.skins.push(s.id);
+        data.skin = s.id;
+        unlockTrophies();
+        save(data);
+        game.setSkin(s);
+        sound.power();
+        toast(`${s.name} unlocked`, "shirt");
+        renderShop(s.id);
+      });
+    }
+    card.append(cv, make("h3", "skin__name", s.name), btn);
+    grid.append(card);
+  }
+  if (focusId) grid.querySelector(`[data-skin="${focusId}"]`)?.focus();
+}
+
+// Trophies and stats
+function renderTrophies() {
+  const done = TROPHIES.filter((t) => data.trophies[t.id]).length;
+  $("#trophyCount").textContent = `${done} / ${TROPHIES.length}`;
+  const meters = data.distance / 10;
+  const stats = [
+    ["Best", fmt(data.best)],
+    ["Runs", fmt(data.runs)],
+    ["Distance", meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${fmt(meters)} m`],
+    ["Gems found", fmt(data.totalGems)],
+    ["Jumps", fmt(data.jumps)],
+    ["Played", `${fmt(data.time / 60)} min`],
+  ];
+  $("#statGrid").replaceChildren(
+    ...stats.map(([k, v]) => {
+      const d = make("div");
+      d.append(make("dt", "", k), make("dd", "", v));
+      return d;
+    }),
+  );
+  $("#trophyList").replaceChildren(
+    ...TROPHIES.map((t) => {
+      const isDone = !!data.trophies[t.id];
+      const li = make("li", `trophy${isDone ? " is-done" : ""}`);
+      const ic = make("span", "trophy__icon");
+      ic.append(icon(isDone ? "trophy" : "lock"));
+      const body = make("div");
+      const v = Math.min(t.value(data), t.goal);
+      body.append(make("h3", "", t.name), make("p", "", isDone ? `${t.desc} Done.` : `${t.desc} ${fmt(v)} / ${fmt(t.goal)}`));
+      if (!isDone && t.goal > 1) {
+        const bar = make("div", "trophy__bar");
+        const fill = make("i");
+        fill.style.width = `${(v / t.goal) * 100}%`;
+        bar.append(fill);
+        body.append(bar);
+      }
+      li.append(ic, body);
+      return li;
+    }),
+  );
+}
+
+// Settings
+function syncSettings() {
+  document.querySelectorAll("[data-setting]").forEach((input) => {
+    input.checked = !!data.settings[input.dataset.setting];
+  });
+}
+document.querySelectorAll("[data-setting]").forEach((input) => {
+  input.addEventListener("change", () => {
+    const key = input.dataset.setting;
+    data.settings[key] = input.checked;
+    save(data);
+    if (key === "sound") sound.setSfx(input.checked);
+    if (key === "music") {
+      sound.unlock();
+      sound.musicOn = input.checked;
+      if (input.checked && (mode === "playing" || mode === "paused")) {
+        if (mode === "playing") sound.startMusic();
+      } else sound.stopMusic();
+    }
+    syncSettings();
+  });
+});
+if (!("vibrate" in navigator)) $("#vibeRow").hidden = true;
+if (!coarse) $("#touchRow").hidden = true;
+
+let resetArmed = false;
+$("#resetBtn").addEventListener("click", (e) => {
+  if (!resetArmed) {
+    resetArmed = true;
+    e.currentTarget.textContent = "Tap again to erase everything";
+    setTimeout(() => {
+      resetArmed = false;
+      $("#resetBtn").textContent = "Reset progress";
+    }, 3000);
+    return;
+  }
+  const settings = data.settings;
+  data = { ...defaults(), settings };
+  game.o.settings = settings;
+  save(data);
+  game.setSkin(skinById(data.skin));
+  resetArmed = false;
+  e.currentTarget.textContent = "Reset progress";
+  toast("Progress reset");
+  refreshTitle();
+});
+
+// ---------- Install, full screen, offline ----------
+let installPrompt = null;
+const installBtn = $("#installBtn");
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || navigator.standalone;
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  installBtn.hidden = false;
+});
+if (isIOS && !standalone) installBtn.hidden = false;
+installBtn.addEventListener("click", async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    installBtn.hidden = true;
+  } else {
+    openSheet("#installSheet", installBtn);
+  }
+});
+addEventListener("appinstalled", () => {
+  installBtn.hidden = true;
+  toast("Pebble Run is on your home screen");
+});
+
+const fullBtn = $("#fullBtn");
+if (document.fullscreenEnabled && !standalone) {
+  fullBtn.hidden = false;
+  fullBtn.addEventListener("click", () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  });
+}
+
+if (coarse) $("#hint").textContent = "Tap to jump, hold for a higher jump. Swipe down to duck.";
+refreshTitle();
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}

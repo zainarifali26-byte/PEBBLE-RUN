@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Pebble Run | A tiny dinosaur, a very long run</title>
+    <meta name="description" content="Pebble Run is an endless runner game that works offline. Jump, duck, collect gems, unlock outfits and run from sunrise to starry night. Install it on your phone like an app." />
+    <meta name="theme-color" content="#1b1640" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Pebble Run" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Pebble Run: an offline runner game" />
+    <meta property="og:description" content="A tiny dinosaur, a very long run. Play in the browser or install it like an app. Works without internet." />
+    <meta property="og:image" content="https://pebble-run.vercel.app/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <svg class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-gem" viewBox="0 0 24 24"><path d="M6.5 3.5h11L22 9.5l-10 11-10-11z" /><path d="M2 9.5h20M12 20.5 8.5 9.5l3.5-6 3.5 6z" /></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.5" height="14" rx="1.2" /><rect x="14" y="5" width="3.5" height="14" rx="1.2" /></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" /></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7" /><path d="M6 9.5V20h12V9.5" /></symbol>
+      <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4" /><path d="M4.5 4v4.5H9" /></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3.5v11M7.5 8 12 3.5 16.5 8" /><path d="M5 13v6.5h14V13" /></symbol>
+      <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M8 6H5a3 3 0 0 0 3 4.5M16 6h3a3 3 0 0 1-3 4.5M12 13v4M8.5 20h7" /></symbol>
+      <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M8.5 4 3.5 7l2 4 2.5-1V20h8V10l2.5 1 2-4-5-3a3.5 3.5 0 0 1-7 0z" /></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h3M13 17h7" /><circle cx="16" cy="7" r="2.5" /><circle cx="10" cy="17" r="2.5" /></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z" /></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="M5.5 15.5 12 9l6.5 6.5" /></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M5.5 8.5 12 15l6.5-6.5" /></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 19 6v6c0 4.2-2.9 7.2-7 8.6-4.1-1.4-7-4.4-7-8.6V6z" /></symbol>
+      <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M6.5 4v8a5.5 5.5 0 0 0 11 0V4" /><path d="M4.5 7.5h4M15.5 7.5h4" /></symbol>
+      <symbol id="i-feather" viewBox="0 0 24 24"><path d="M19.5 4.5C11 4.5 6 9.5 6 18" /><path d="M19.5 4.5C19 13 14 17.5 6 18M6 18l-2 2M10 14h5" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 9.5 17 19 7" /></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></symbol>
+    </svg>
+
+    <div class="app" id="app" data-mode="title">
+      <canvas id="game" role="img" aria-label="Pebble the baby dinosaur running through a desert canyon"></canvas>
+
+      <header class="hud" id="hud" hidden>
+        <div class="hud__group">
+          <p class="pill pill--score"><span class="pill__label">Score</span><b id="score">00000</b></p>
+          <p class="pill pill--small"><span class="pill__label">Best</span><b id="hudBest">00000</b></p>
+        </div>
+        <div class="hud__powers" id="powers"></div>
+        <div class="hud__group hud__group--end">
+          <p class="pill"><svg class="ico ico--gem"><use href="#i-gem" /></svg><b id="hudGems">0</b><span class="sr-only">gems this run</span></p>
+          <button class="icon-btn" id="pauseBtn" type="button" aria-label="Pause"><svg class="ico"><use href="#i-pause" /></svg></button>
+        </div>
+      </header>
+
+      <!-- Title -->
+      <section class="screen screen--title" id="titleScreen" aria-labelledby="gameTitle">
+        <div class="title__bar">
+          <p class="chip"><span class="chip__label">Best</span> <b id="titleBest">0</b></p>
+          <p class="chip"><svg class="ico ico--gem"><use href="#i-gem" /></svg> <b id="titleGems">0</b><span class="sr-only">gems saved</span></p>
+          <button class="icon-btn icon-btn--chip" id="fullBtn" type="button" aria-label="Full screen" hidden><svg class="ico"><use href="#i-expand" /></svg></button>
+        </div>
+        <div class="title__hero">
+          <h1 class="logo" id="gameTitle">Pebble<span>Run</span></h1>
+          <p class="tagline">A tiny dinosaur. A very long run.</p>
+        </div>
+        <div class="title__actions">
+          <button class="btn btn--play" id="playBtn" type="button"><svg class="ico"><use href="#i-play" /></svg>Play</button>
+          <div class="title__row">
+            <button class="btn btn--ghost" type="button" data-sheet="#shopSheet"><svg class="ico"><use href="#i-shirt" /></svg><span class="lbl">Outfits</span></button>
+            <button class="btn btn--ghost" type="button" data-sheet="#trophySheet"><svg class="ico"><use href="#i-trophy" /></svg><span class="lbl">Trophies</span></button>
+            <button class="btn btn--ghost" type="button" data-sheet="#settingsSheet"><svg class="ico"><use href="#i-sliders" /></svg><span class="lbl">Settings</span></button>
+          </div>
+          <button class="btn btn--install" id="installBtn" type="button" hidden><svg class="ico"><use href="#i-download" /></svg>Install the app</button>
+          <p class="hint" id="hint">Space or Up to jump, hold for a higher jump. Down to duck.</p>
+        </div>
+      </section>
+
+      <!-- Pause -->
+      <section class="screen screen--dim" id="pauseScreen" aria-labelledby="pauseTitle" hidden>
+        <div class="card card--narrow">
+          <h2 class="card__title" id="pauseTitle">Paused</h2>
+          <button class="btn btn--play btn--block" id="resumeBtn" type="button"><svg class="ico"><use href="#i-play" /></svg>Resume</button>
+          <div class="card__row">
+            <button class="btn btn--block" id="restartBtn" type="button"><svg class="ico"><use href="#i-restart" /></svg>Restart</button>
+            <button class="btn btn--block" id="homeBtn" type="button"><svg class="ico"><use href="#i-home" /></svg>Home</button>
+          </div>
+          <div class="toggles">
+            <label class="switch"><input type="checkbox" data-setting="sound" /><span>Sound effects</span></label>
+            <label class="switch"><input type="checkbox" data-setting="music" /><span>Music</span></label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game over -->
+      <section class="screen screen--dim" id="overScreen" aria-labelledby="overTitle" hidden>
+        <div class="card card--over">
+          <p class="badge" id="overBadge" hidden>New best!</p>
+          <h2 class="card__title" id="overTitle">Ouch!</h2>
+          <p class="big-score"><span class="sr-only">Score </span><b id="overScore">0</b></p>
+          <dl class="stats">
+            <div><dt>Best</dt><dd id="overBest">0</dd></div>
+            <div><dt>Gems</dt><dd id="overGems">0</dd></div>
+            <div><dt>Jumps</dt><dd id="overJumps">0</dd></div>
+          </dl>
+          <button class="btn btn--play btn--block" id="againBtn" type="button"><svg class="ico"><use href="#i-restart" /></svg>Run again</button>
+          <button class="btn btn--revive btn--block" id="reviveBtn" type="button" hidden><svg class="ico"><use href="#i-heart" /></svg>Keep going <span class="cost"><svg class="ico ico--gem"><use href="#i-gem" /></svg>25</span></button>
+          <div class="card__row">
+            <button class="btn btn--block" id="overHomeBtn" type="button"><svg class="ico"><use href="#i-home" /></svg>Home</button>
+            <button class="btn btn--block" type="button" data-sheet="#shopSheet"><svg class="ico"><use href="#i-shirt" /></svg>Outfits</button>
+            <button class="btn btn--block" id="shareBtn" type="button"><svg class="ico"><use href="#i-share" /></svg>Share</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Outfits -->
+      <section class="sheet" id="shopSheet" role="dialog" aria-modal="true" aria-labelledby="shopTitle" hidden>
+        <div class="card card--sheet">
+          <div class="sheet__head">
+            <h2 class="card__title" id="shopTitle">Outfits</h2>
+            <p class="chip chip--ink"><svg class="ico ico--gem"><use href="#i-gem" /></svg> <b id="shopGems">0</b><span class="sr-only">gems to spend</span></p>
+            <button class="icon-btn icon-btn--ink" type="button" data-close aria-label="Close"><svg class="ico"><use href="#i-close" /></svg></button>
+          </div>
+          <p class="sheet__intro">Collect gems in your runs to unlock new looks for Pebble.</p>
+          <div class="skins" id="skinGrid"></div>
+        </div>
+      </section>
+
+      <!-- Trophies -->
+      <section class="sheet" id="trophySheet" role="dialog" aria-modal="true" aria-labelledby="trophyTitle" hidden>
+        <div class="card card--sheet">
+          <div class="sheet__head">
+            <h2 class="card__title" id="trophyTitle">Trophies</h2>
+            <p class="chip chip--ink" id="trophyCount">0 / 10</p>
+            <button class="icon-btn icon-btn--ink" type="button" data-close aria-label="Close"><svg class="ico"><use href="#i-close" /></svg></button>
+          </div>
+          <dl class="stats stats--grid" id="statGrid"></dl>
+          <ul class="trophies" id="trophyList"></ul>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+        <div class="card card--sheet">
+          <div class="sheet__head">
+            <h2 class="card__title" id="settingsTitle">Settings</h2>
+            <button class="icon-btn icon-btn--ink" type="button" data-close aria-label="Close"><svg class="ico"><use href="#i-close" /></svg></button>
+          </div>
+          <div class="toggles toggles--list">
+            <label class="switch"><input type="checkbox" data-setting="sound" /><span>Sound effects</span></label>
+            <label class="switch"><input type="checkbox" data-setting="music" /><span>Music</span></label>
+            <label class="switch" id="vibeRow"><input type="checkbox" data-setting="vibration" /><span>Vibration</span></label>
+            <label class="switch"><input type="checkbox" data-setting="reducedMotion" /><span>Reduce motion <small>No screen shake or flashes</small></span></label>
+            <label class="switch" id="touchRow"><input type="checkbox" data-setting="touch" /><span>Touch buttons <small>Big jump and duck buttons on screen</small></span></label>
+          </div>
+          <h3 class="sheet__sub">How to play</h3>
+          <ul class="howto">
+            <li><b>Jump:</b> Space, Up or tap. Hold for a higher jump.</li>
+            <li><b>Duck:</b> Down or swipe down. In the air it drops you fast.</li>
+            <li><b>Gems</b> unlock outfits. <b>Shield</b> saves you once, <b>magnet</b> pulls gems in and <b>wings</b> give a double jump.</li>
+            <li><b>Pause:</b> Esc, P or the pause button.</li>
+          </ul>
+          <button class="btn btn--danger" id="resetBtn" type="button">Reset progress</button>
+          <p class="credit">Pebble Run, made by Zain Ali Arif. Your progress stays on this device.</p>
+        </div>
+      </section>
+
+      <!-- iPhone install help -->
+      <section class="sheet" id="installSheet" role="dialog" aria-modal="true" aria-labelledby="installTitle" hidden>
+        <div class="card card--sheet card--narrow">
+          <div class="sheet__head">
+            <h2 class="card__title" id="installTitle">Install Pebble Run</h2>
+            <button class="icon-btn icon-btn--ink" type="button" data-close aria-label="Close"><svg class="ico"><use href="#i-close" /></svg></button>
+          </div>
+          <ol class="howto howto--steps">
+            <li>Tap the <b>Share</b> button in Safari.</li>
+            <li>Choose <b>Add to Home Screen</b>.</li>
+            <li>Open Pebble Run from your home screen. It works offline, full screen.</li>
+          </ol>
+        </div>
+      </section>
+
+      <div class="touch" id="touch" hidden>
+        <button class="touch__btn" id="duckBtn" type="button" aria-label="Duck"><svg class="ico"><use href="#i-down" /></svg></button>
+        <button class="touch__btn touch__btn--jump" id="jumpBtn" type="button" aria-label="Jump"><svg class="ico"><use href="#i-up" /></svg></button>
+      </div>
+
+      <p class="milestone" id="milestone" aria-hidden="true"></p>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <p class="sr-only" id="live" aria-live="assertive"></p>
+    </div>
+    <noscript><p class="noscript">Pebble Run needs JavaScript to play.</p></noscript>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
