@@ -104,6 +104,25 @@ export class Particles {
           ctx.arc(p.x, p.y, p.size * (1 + (1 - k) * 1.8), 0, TAU);
           ctx.stroke();
           break;
+        case "flame": {
+          // Yellow when new, then orange, red and finally smoke; a hot additive core while fresh.
+          const r = p.size * (1.9 - k);
+          ctx.globalAlpha = k < 0.22 ? k * 2.2 : Math.min(1, k * 1.8) * 0.92;
+          ctx.fillStyle = k > 0.7 ? "#ffd84a" : k > 0.42 ? "#ff7f17" : k > 0.22 ? "#c92f0d" : "#4f4048";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, TAU);
+          ctx.fill();
+          if (k > 0.55) {
+            ctx.globalCompositeOperation = "lighter";
+            ctx.globalAlpha = (k - 0.55) * 1.8;
+            ctx.fillStyle = "#fff4c2";
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r * 0.5, 0, TAU);
+            ctx.fill();
+            ctx.globalCompositeOperation = "source-over";
+          }
+          break;
+        }
       }
     }
     ctx.globalAlpha = 1;

@@ -161,6 +161,33 @@ export class Sound {
     this.tone(700, 0.05, { vol: 0.07 });
   }
 
+  // Dragon roar with the fire: a low growl over a rush of noise.
+  roar() {
+    this.noise(0.9, { lp: 900, vol: 0.32 });
+    this.noise(0.6, { hp: 1800, vol: 0.1, when: 0.05 });
+    this.tone(150, 0.7, { type: "sawtooth", slide: 70, vol: 0.16, lp: 700, attack: 0.04 });
+    this.tone(110, 0.6, { type: "square", slide: 55, vol: 0.06, lp: 400, attack: 0.05 });
+  }
+
+  burn() {
+    this.noise(0.35, { lp: 1400, vol: 0.26 });
+    this.tone(320, 0.25, { type: "triangle", slide: 90, vol: 0.1 });
+  }
+
+  near(mult) {
+    this.noise(0.12, { hp: 3000, vol: 0.12 });
+    this.tone(880 * Math.pow(1.0595, Math.min(mult, 6) * 2), 0.14, { type: "sine", vol: 0.1, when: 0.03 });
+  }
+
+  ready() {
+    [659.25, 987.77, 1318.5].forEach((f, i) => this.tone(f, 0.22, { type: "triangle", vol: 0.12, when: i * 0.05 }));
+  }
+
+  whoosh() {
+    this.noise(0.5, { hp: 900, vol: 0.14 });
+    this.tone(300, 0.45, { type: "sine", slide: 900, vol: 0.06 });
+  }
+
   // Generative music: chords + arpeggio + soft beat, scheduled slightly ahead of time.
   startMusic() {
     if (!this.ctx || !this.musicOn || this.timer) return;

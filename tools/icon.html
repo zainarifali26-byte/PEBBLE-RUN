@@ -55,14 +55,14 @@
       ctx.fillStyle = "#f2a07a";
       ctx.fillRect(0, 77, 100, 2);
       ctx.save();
-      const k = mask ? 1.05 : 1.25;
-      ctx.translate(mask ? 50 : 49, 78);
+      const k = mask ? 0.8 : 0.92;
+      ctx.translate(mask ? 55 : 56, 79);
       ctx.scale(k, k);
-      ctx.fillStyle = "rgba(20,10,30,0.2)";
+      ctx.fillStyle = "rgba(20,10,30,0.22)";
       ctx.beginPath();
-      ctx.ellipse(0, 1, 17, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(-4, 1, 26, 3.2, 0, 0, Math.PI * 2);
       ctx.fill();
-      drawPebble(ctx, SKINS[0], { run: 0.9, wind: 1 }, 0.3);
+      drawPebble(ctx, SKINS[0], { run: 0.9, wind: 1, open: 0.6 }, 0.3);
       ctx.restore();
       window.iconData = c.toDataURL("image/png");
     </script>

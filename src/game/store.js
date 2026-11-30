@@ -11,7 +11,8 @@ export function defaults() {
   }
   return {
     best: 0, gems: 0, totalGems: 0, bestGems: 0, runs: 0, distance: 0, jumps: 0, ducked: 0, time: 0,
-    shieldSaves: 0, sawDawn: false, skins: ["mint"], skin: "mint", trophies: {},
+    shieldSaves: 0, sawDawn: false, burned: 0, near: 0, skins: ["mint"], skin: "mint", trophies: {},
+    topRuns: [], missions: null, giftDay: "",
     settings: { sound: true, music: true, vibration: true, reducedMotion: reduced, touch: true },
   };
 }

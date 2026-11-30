@@ -3,10 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Pebble Run | A tiny dinosaur, a very long run</title>
-    <meta name="description" content="Pebble Run is an endless runner game that works offline. Jump, duck, collect gems, unlock outfits and run from sunrise to starry night. Install it on your phone like an app." />
+    <title>Pebble Run | A fierce little dragon, a very long run</title>
+    <meta name="description" content="Pebble Run is an endless runner game that works offline. Run as a fierce young dragon: jump, duck, breathe fire, finish daily missions and unlock new looks. Install it on your phone like an app." />
     <meta name="theme-color" content="#1b1640" />
     <meta name="color-scheme" content="dark" />
+    <link rel="preload" href="/fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -16,7 +17,7 @@
     <meta name="apple-mobile-web-app-title" content="Pebble Run" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Pebble Run: an offline runner game" />
-    <meta property="og:description" content="A tiny dinosaur, a very long run. Play in the browser or install it like an app. Works without internet." />
+    <meta property="og:description" content="A fierce little dragon, a very long run. Breathe fire, beat daily missions and play without internet. Install it like an app." />
     <meta property="og:image" content="https://pebble-run.vercel.app/og.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
@@ -41,19 +42,26 @@
       <symbol id="i-feather" viewBox="0 0 24 24"><path d="M19.5 4.5C11 4.5 6 9.5 6 18" /><path d="M19.5 4.5C19 13 14 17.5 6 18M6 18l-2 2M10 14h5" /></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 9.5 17 19 7" /></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></symbol>
+      <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.3 2.3-5.4 3.6-8.3.5 2 1.6 3.2 2.7 3.6C12 7 13.3 4.6 15.4 3c-.3 3 1.2 4.9 2.3 6.6 1 1.5 1.8 3.1 1.8 5.1 0 3.7-3.2 6.3-7.5 6.3z" /><path d="M12 21c-1.8 0-3-1.2-3-3 0-1.6 1.2-2.6 2-4 .9 1 2 1.6 2.6 2.8.9 1.6.2 4.2-1.6 4.2z" /></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z" /></symbol>
+      <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r="0.8" fill="currentColor" /></symbol>
+      <symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="1.5" /><path d="M3 9h18M12 9v11M12 9c-1.5-3.5-6-4.5-6-1.8C6 9 9.5 9 12 9zm0 0c1.5-3.5 6-4.5 6-1.8C18 9 14.5 9 12 9z" /></symbol>
       <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></symbol>
     </svg>
 
     <div class="app" id="app" data-mode="title">
-      <canvas id="game" role="img" aria-label="Pebble the baby dinosaur running through a desert canyon"></canvas>
+      <canvas id="game" role="img" aria-label="Pebble the young dragon running through a desert canyon"></canvas>
+      <div class="vignette" aria-hidden="true"></div>
 
       <header class="hud" id="hud" hidden>
         <div class="hud__group">
           <p class="pill pill--score"><span class="pill__label">Score</span><b id="score">00000</b></p>
           <p class="pill pill--small"><span class="pill__label">Best</span><b id="hudBest">00000</b></p>
+          <p class="pill pill--speed"><svg class="ico"><use href="#i-bolt" /></svg><b id="hudSpeed">1.0x</b><span class="sr-only">speed</span></p>
         </div>
         <div class="hud__powers" id="powers"></div>
         <div class="hud__group hud__group--end">
+          <button class="fire-btn" id="fireBtn" type="button" aria-label="Fire breath (F), charging" disabled><svg class="ico"><use href="#i-flame" /></svg><span class="fire-btn__key">F</span></button>
           <p class="pill"><svg class="ico ico--gem"><use href="#i-gem" /></svg><b id="hudGems">0</b><span class="sr-only">gems this run</span></p>
           <button class="icon-btn" id="pauseBtn" type="button" aria-label="Pause"><svg class="ico"><use href="#i-pause" /></svg></button>
         </div>
@@ -64,21 +72,22 @@
         <div class="title__bar">
           <p class="chip"><span class="chip__label">Best</span> <b id="titleBest">0</b></p>
           <p class="chip"><svg class="ico ico--gem"><use href="#i-gem" /></svg> <b id="titleGems">0</b><span class="sr-only">gems saved</span></p>
+          <button class="icon-btn icon-btn--chip title__settings" type="button" data-sheet="#settingsSheet" aria-label="Settings"><svg class="ico"><use href="#i-sliders" /></svg></button>
           <button class="icon-btn icon-btn--chip" id="fullBtn" type="button" aria-label="Full screen" hidden><svg class="ico"><use href="#i-expand" /></svg></button>
         </div>
         <div class="title__hero">
           <h1 class="logo" id="gameTitle">Pebble<span>Run</span></h1>
-          <p class="tagline">A tiny dinosaur. A very long run.</p>
+          <p class="tagline">A fierce little dragon. A very long run.</p>
         </div>
         <div class="title__actions">
           <button class="btn btn--play" id="playBtn" type="button"><svg class="ico"><use href="#i-play" /></svg>Play</button>
           <div class="title__row">
-            <button class="btn btn--ghost" type="button" data-sheet="#shopSheet"><svg class="ico"><use href="#i-shirt" /></svg><span class="lbl">Outfits</span></button>
+            <button class="btn btn--ghost" type="button" data-sheet="#shopSheet"><svg class="ico"><use href="#i-shirt" /></svg><span class="lbl">Looks</span></button>
+            <button class="btn btn--ghost" type="button" data-sheet="#missionSheet"><svg class="ico"><use href="#i-target" /></svg><span class="lbl">Missions</span><span class="dot-badge" id="missionBadge" hidden></span></button>
             <button class="btn btn--ghost" type="button" data-sheet="#trophySheet"><svg class="ico"><use href="#i-trophy" /></svg><span class="lbl">Trophies</span></button>
-            <button class="btn btn--ghost" type="button" data-sheet="#settingsSheet"><svg class="ico"><use href="#i-sliders" /></svg><span class="lbl">Settings</span></button>
           </div>
           <button class="btn btn--install" id="installBtn" type="button" hidden><svg class="ico"><use href="#i-download" /></svg>Install the app</button>
-          <p class="hint" id="hint">Space or Up to jump, hold for a higher jump. Down to duck.</p>
+          <p class="hint" id="hint">Space or Up to jump (hold for higher), Down to duck, F to breathe fire.</p>
         </div>
       </section>
 
@@ -107,13 +116,13 @@
           <dl class="stats">
             <div><dt>Best</dt><dd id="overBest">0</dd></div>
             <div><dt>Gems</dt><dd id="overGems">0</dd></div>
-            <div><dt>Jumps</dt><dd id="overJumps">0</dd></div>
+            <div><dt>Burned</dt><dd id="overBurned">0</dd></div>
           </dl>
           <button class="btn btn--play btn--block" id="againBtn" type="button"><svg class="ico"><use href="#i-restart" /></svg>Run again</button>
           <button class="btn btn--revive btn--block" id="reviveBtn" type="button" hidden><svg class="ico"><use href="#i-heart" /></svg>Keep going <span class="cost"><svg class="ico ico--gem"><use href="#i-gem" /></svg>25</span></button>
           <div class="card__row">
             <button class="btn btn--block" id="overHomeBtn" type="button"><svg class="ico"><use href="#i-home" /></svg>Home</button>
-            <button class="btn btn--block" type="button" data-sheet="#shopSheet"><svg class="ico"><use href="#i-shirt" /></svg>Outfits</button>
+            <button class="btn btn--block" type="button" data-sheet="#missionSheet"><svg class="ico"><use href="#i-target" /></svg>Missions</button>
             <button class="btn btn--block" id="shareBtn" type="button"><svg class="ico"><use href="#i-share" /></svg>Share</button>
           </div>
         </div>
@@ -123,11 +132,11 @@
       <section class="sheet" id="shopSheet" role="dialog" aria-modal="true" aria-labelledby="shopTitle" hidden>
         <div class="card card--sheet">
           <div class="sheet__head">
-            <h2 class="card__title" id="shopTitle">Outfits</h2>
+            <h2 class="card__title" id="shopTitle">Looks</h2>
             <p class="chip chip--ink"><svg class="ico ico--gem"><use href="#i-gem" /></svg> <b id="shopGems">0</b><span class="sr-only">gems to spend</span></p>
             <button class="icon-btn icon-btn--ink" type="button" data-close aria-label="Close"><svg class="ico"><use href="#i-close" /></svg></button>
           </div>
-          <p class="sheet__intro">Collect gems in your runs to unlock new looks for Pebble.</p>
+          <p class="sheet__intro">Collect gems in your runs to unlock new looks for your dragon.</p>
           <div class="skins" id="skinGrid"></div>
         </div>
       </section>
@@ -141,7 +150,28 @@
             <button class="icon-btn icon-btn--ink" type="button" data-close aria-label="Close"><svg class="ico"><use href="#i-close" /></svg></button>
           </div>
           <dl class="stats stats--grid" id="statGrid"></dl>
+          <h3 class="sheet__sub">Top runs</h3>
+          <ol class="top-runs" id="topRuns"></ol>
+          <h3 class="sheet__sub">Trophies</h3>
           <ul class="trophies" id="trophyList"></ul>
+        </div>
+      </section>
+
+      <!-- Missions -->
+      <section class="sheet" id="missionSheet" role="dialog" aria-modal="true" aria-labelledby="missionTitle" hidden>
+        <div class="card card--sheet">
+          <div class="sheet__head">
+            <h2 class="card__title" id="missionTitle">Daily missions</h2>
+            <p class="chip chip--ink"><svg class="ico ico--gem"><use href="#i-gem" /></svg> <b id="missionGems">0</b><span class="sr-only">gems</span></p>
+            <button class="icon-btn icon-btn--ink" type="button" data-close aria-label="Close"><svg class="ico"><use href="#i-close" /></svg></button>
+          </div>
+          <div class="gift" id="giftCard">
+            <svg class="ico gift__icon"><use href="#i-gift" /></svg>
+            <div><h3>Daily gift</h3><p id="giftText">25 free gems, every day.</p></div>
+            <button class="btn btn--small btn--gift" id="giftBtn" type="button">Claim</button>
+          </div>
+          <ul class="missions" id="missionList"></ul>
+          <p class="sheet__intro sheet__intro--small">New missions every day. Rewards are added the moment a mission is done.</p>
         </div>
       </section>
 
@@ -163,7 +193,10 @@
           <ul class="howto">
             <li><b>Jump:</b> Space, Up or tap. Hold for a higher jump.</li>
             <li><b>Duck:</b> Down or swipe down. In the air it drops you fast.</li>
-            <li><b>Gems</b> unlock outfits. <b>Shield</b> saves you once, <b>magnet</b> pulls gems in and <b>wings</b> give a double jump.</li>
+            <li><b>Fire:</b> gems charge the flame meter. When it glows, press F or the flame button to burn everything ahead.</li>
+            <li><b>Close calls:</b> pass an obstacle by a hair for bonus points. Chain them for more.</li>
+            <li><b>Gems</b> unlock new looks. <b>Shield</b> saves you once, <b>magnet</b> pulls gems in and <b>wings</b> give a double jump.</li>
+            <li>The longer you run, the faster it gets: up to about three times the starting speed.</li>
             <li><b>Pause:</b> Esc, P or the pause button.</li>
           </ul>
           <button class="btn btn--danger" id="resetBtn" type="button">Reset progress</button>
@@ -188,6 +221,7 @@
 
       <div class="touch" id="touch" hidden>
         <button class="touch__btn" id="duckBtn" type="button" aria-label="Duck"><svg class="ico"><use href="#i-down" /></svg></button>
+        <button class="touch__btn touch__btn--fire" id="fireTouch" type="button" aria-label="Fire breath, charging" disabled><svg class="ico"><use href="#i-flame" /></svg></button>
         <button class="touch__btn touch__btn--jump" id="jumpBtn" type="button" aria-label="Jump"><svg class="ico"><use href="#i-up" /></svg></button>
       </div>
 

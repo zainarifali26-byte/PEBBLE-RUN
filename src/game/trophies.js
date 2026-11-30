@@ -9,5 +9,7 @@ export const TROPHIES = [
   { id: "g1000", name: "Dragon hoard", desc: "Collect 1,000 gems in total.", goal: 1000, value: (d) => d.totalGems },
   { id: "bubble", name: "Saved by the bubble", desc: "Survive a hit with a shield.", goal: 1, value: (d) => d.shieldSaves },
   { id: "duck", name: "Low profile", desc: "Duck under 30 flying beetles.", goal: 30, value: (d) => d.ducked },
-  { id: "style", name: "Dressed to run", desc: "Own 3 outfits.", goal: 3, value: (d) => d.skins.length },
+  { id: "style", name: "Collector", desc: "Own 3 dragon looks.", goal: 3, value: (d) => d.skins.length },
+  { id: "fire", name: "Dragonfire", desc: "Burn 25 obstacles with fire breath.", goal: 25, value: (d) => d.burned },
+  { id: "daredevil", name: "Daredevil", desc: "Get 40 close calls.", goal: 40, value: (d) => d.near },
 ];

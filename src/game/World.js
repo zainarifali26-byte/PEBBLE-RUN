@@ -85,7 +85,49 @@ function makeGround(r) {
   }
   const surface = [];
   for (let i = 0; i < 46; i++) surface.push({ x: r() * GROUND_TW, kind: r() < 0.55 ? "pebble" : "tuft", s: 1.4 + r() * 2.6, d: 4 + r() * 14 });
-  return { strata, fossils, surface };
+  // Fossils, pebbles and grass tufts are baked into three paths (positions already applied).
+  const fossilPath = new Path2D();
+  for (const f of fossils) {
+    const c = Math.cos(f.rot);
+    const sn = Math.sin(f.rot);
+    const at = (x, y) => [f.x + x * c - y * sn, f.d + x * sn + y * c];
+    if (f.kind === "shell") {
+      for (let a = 0; a < TAU * 2.4; a += 0.3) {
+        const rr = f.s * 0.12 * a;
+        const [px, py] = at(Math.cos(a) * rr, Math.sin(a) * rr);
+        if (a === 0) fossilPath.moveTo(px, py);
+        else fossilPath.lineTo(px, py);
+      }
+    } else {
+      const [ax, ay] = at(-f.s, 0);
+      const [bx, by] = at(f.s, 0);
+      fossilPath.moveTo(ax, ay);
+      fossilPath.lineTo(bx, by);
+      for (const ex of [-f.s, f.s]) {
+        for (const ey of [-1.6, 1.6]) {
+          const [cx, cy] = at(ex, ey);
+          fossilPath.moveTo(cx + 1.8, cy);
+          fossilPath.arc(cx, cy, 1.8, 0, TAU);
+        }
+      }
+    }
+  }
+  const pebbles = new Path2D();
+  const tufts = new Path2D();
+  for (const s of surface) {
+    if (s.kind === "pebble") {
+      pebbles.moveTo(s.x + s.s * 1.3, s.d);
+      pebbles.ellipse(s.x, s.d, s.s * 1.3, s.s * 0.8, 0, 0, TAU);
+    } else {
+      tufts.moveTo(s.x - 2, 1);
+      tufts.lineTo(s.x - 3.2, -s.s * 1.4);
+      tufts.moveTo(s.x, 1);
+      tufts.lineTo(s.x + 0.4, -s.s * 1.9);
+      tufts.moveTo(s.x + 2, 1);
+      tufts.lineTo(s.x + 3.4, -s.s * 1.3);
+    }
+  }
+  return { strata, fossilPath, pebbles, tufts };
 }
 
 function makeCloud(r, i) {
@@ -97,31 +139,6 @@ function makeCloud(r, i) {
     blobs.push([u * w - w / 2, -Math.sin(u * Math.PI) * (10 + r() * 8), 12 + Math.sin(u * Math.PI) * (10 + r() * 10)]);
   }
   return { x: r() * 1.6, y: 0.08 + r() * 0.42, f: 0.05 + r() * 0.05, a: 0.6 + r() * 0.4, blobs, drift: 4 + (i % 3) * 3 };
-}
-
-function shell(ctx, s) {
-  ctx.beginPath();
-  for (let a = 0; a < TAU * 2.4; a += 0.3) {
-    const rr = s * 0.12 * a;
-    const x = Math.cos(a) * rr;
-    const y = Math.sin(a) * rr;
-    if (a === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.stroke();
-}
-
-function bone(ctx, s) {
-  ctx.beginPath();
-  ctx.moveTo(-s, 0);
-  ctx.lineTo(s, 0);
-  ctx.stroke();
-  for (const sx of [-s, s]) {
-    ctx.beginPath();
-    ctx.arc(sx, -1.6, 1.8, 0, TAU);
-    ctx.arc(sx, 1.6, 1.8, 0, TAU);
-    ctx.stroke();
-  }
 }
 
 export class World {
@@ -142,12 +159,39 @@ export class World {
     this.shooting = null;
     this.shootT = 3;
     this.v = { w: 800, h: 380, ground: 300 };
-    this.vig = null;
   }
 
   resize(v) {
     this.v = v;
-    this.vig = null;
+    this.gkey = null;
+  }
+
+  // Sky, haze and soil gradients only change with the time of day, so they are rebuilt
+  // when the colours move a visible step instead of on every frame.
+  gradients(ctx) {
+    const { w, h, ground } = this.v;
+    const key = Math.round(this.p * 600);
+    if (key === this.gkey && this.grads) return this.grads;
+    this.gkey = key;
+    const P = this.pal;
+    const sky = ctx.createLinearGradient(0, 0, 0, ground);
+    sky.addColorStop(0, P.skyTop);
+    sky.addColorStop(0.55, P.skyMid);
+    sky.addColorStop(1, P.skyBot);
+    const haze = (top, alpha) => {
+      const g = ctx.createLinearGradient(0, ground - top, 0, ground);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(1, P.haze.replace(/[\d.]+\)$/, `${alpha})`));
+      return g;
+    };
+    const depth = h - ground + 40;
+    const soil = ctx.createLinearGradient(0, ground, 0, ground + depth);
+    soil.addColorStop(0, P.ground);
+    soil.addColorStop(Math.min(1, 36 / depth), P.soilA);
+    soil.addColorStop(Math.min(1, 170 / depth), P.soilB);
+    soil.addColorStop(1, P.soilC);
+    this.grads = { sky, far: haze(120, 0.45), mid: haze(70, 0.3), near: haze(46, 0.2), soil, w };
+    return this.grads;
   }
 
   update(dt, speed, p) {
@@ -188,11 +232,7 @@ export class World {
   drawSky(ctx) {
     const { w, ground } = this.v;
     const P = this.pal;
-    const g = ctx.createLinearGradient(0, 0, 0, ground);
-    g.addColorStop(0, P.skyTop);
-    g.addColorStop(0.55, P.skyMid);
-    g.addColorStop(1, P.skyBot);
-    ctx.fillStyle = g;
+    ctx.fillStyle = this.gradients(ctx).sky;
     ctx.fillRect(-40, -40, w + 80, ground + 42);
 
     if (P.starA > 0.02) {
@@ -280,36 +320,29 @@ export class World {
     }
   }
 
-  haze(ctx, top, alpha) {
+  haze(ctx, grad, top) {
     const { w, ground } = this.v;
-    const g = ctx.createLinearGradient(0, ground - top, 0, ground);
-    g.addColorStop(0, "rgba(0,0,0,0)");
-    g.addColorStop(1, this.pal.haze.replace(/[\d.]+\)$/, `${alpha})`));
-    ctx.fillStyle = g;
+    ctx.fillStyle = grad;
     ctx.fillRect(-40, ground - top, w + 80, top);
   }
 
   drawLayers(ctx) {
     const P = this.pal;
+    const G = this.gradients(ctx);
     this.tile(ctx, this.far, FAR_TW, 0.1, P.far);
-    this.haze(ctx, 120, 0.45);
+    this.haze(ctx, G.far, 120);
     this.tile(ctx, this.mid, MID_TW, 0.28, P.mid);
-    this.haze(ctx, 70, 0.3);
+    this.haze(ctx, G.mid, 70);
     this.tile(ctx, this.near, NEAR_TW, 0.55, P.near);
     // A little haze on the nearest hills too, so the obstacles in front stand out against them
-    this.haze(ctx, 46, 0.2);
+    this.haze(ctx, G.near, 46);
   }
 
   drawGround(ctx) {
     const { w, h, ground } = this.v;
     const P = this.pal;
     const depth = h - ground + 40;
-    const g = ctx.createLinearGradient(0, ground, 0, ground + depth);
-    g.addColorStop(0, P.ground);
-    g.addColorStop(Math.min(1, 36 / depth), P.soilA);
-    g.addColorStop(Math.min(1, 170 / depth), P.soilB);
-    g.addColorStop(1, P.soilC);
-    ctx.fillStyle = g;
+    ctx.fillStyle = this.gradients(ctx).soil;
     ctx.fillRect(-40, ground, w + 80, depth);
 
     const G = this.ground;
@@ -324,37 +357,13 @@ export class World {
       ctx.stroke(G.strata);
       ctx.strokeStyle = P.deco;
       ctx.globalAlpha = 0.6;
-      for (const f of G.fossils) {
-        if (f.d > depth) continue;
-        ctx.save();
-        ctx.translate(f.x, f.d);
-        ctx.rotate(f.rot);
-        if (f.kind === "shell") shell(ctx, f.s);
-        else bone(ctx, f.s);
-        ctx.restore();
-      }
+      ctx.stroke(G.fossilPath);
       ctx.globalAlpha = 1;
       ctx.fillStyle = P.deco;
-      for (const s of G.surface) {
-        if (s.kind === "pebble") {
-          ctx.beginPath();
-          ctx.ellipse(s.x, s.d, s.s * 1.3, s.s * 0.8, 0, 0, TAU);
-          ctx.fill();
-        }
-      }
+      ctx.fill(G.pebbles);
       ctx.strokeStyle = P.near;
       ctx.lineWidth = 1.2;
-      for (const s of G.surface) {
-        if (s.kind !== "tuft") continue;
-        ctx.beginPath();
-        ctx.moveTo(s.x - 2, 1);
-        ctx.lineTo(s.x - 3.2, -s.s * 1.4);
-        ctx.moveTo(s.x, 1);
-        ctx.lineTo(s.x + 0.4, -s.s * 1.9);
-        ctx.moveTo(s.x + 2, 1);
-        ctx.lineTo(s.x + 3.4, -s.s * 1.3);
-        ctx.stroke();
-      }
+      ctx.stroke(G.tufts);
       ctx.translate(-x, -ground);
     }
     ctx.fillStyle = P.groundTop;
@@ -391,13 +400,6 @@ export class World {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    if (!this.vig) {
-      const g = ctx.createRadialGradient(w / 2, h * 0.45, Math.min(w, h) * 0.4, w / 2, h * 0.45, Math.max(w, h) * 0.78);
-      g.addColorStop(0, "rgba(12,8,32,0)");
-      g.addColorStop(1, "rgba(12,8,32,0.3)");
-      this.vig = g;
-    }
-    ctx.fillStyle = this.vig;
-    ctx.fillRect(-40, -40, w + 80, h + 80);
+    // The vignette is a static CSS layer over the canvas (.vignette), so it is not repainted every frame.
   }
 }

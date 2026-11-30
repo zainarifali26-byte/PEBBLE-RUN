@@ -7,14 +7,17 @@ import { TROPHIES } from "./game/trophies.js";
 import { load, save, defaults } from "./game/store.js";
 import { drawPebble } from "./game/pebble-draw.js";
 import { POWER_COLOR } from "./game/items.js";
+import { fmt, shortDate } from "./game/util.js";
+import { dailyMissions, missionText, missionReward, applyRun, today, GIFT } from "./game/missions.js";
 
 const $ = (s) => document.querySelector(s);
 const REVIVE_COST = 25;
 const POWER_NAMES = { shield: "Shield: one free hit", magnet: "Magnet: gems come to you", wings: "Wings: double jump" };
-const OUCH = ["Ouch!", "Bonk!", "So close!", "Oof!", "Whoops!"];
+const OUCH = ["Ouch!", "Crash!", "So close!", "Oof!", "Rough landing!"];
 
 let data = load();
 const params = new URLSearchParams(location.search);
+const demo = params.has("demo"); // plays by itself, nothing is saved
 const coarse = matchMedia("(pointer: coarse)").matches;
 const sound = new Sound(data.settings);
 
@@ -32,10 +35,12 @@ const el = {
   toast: $("#toast"),
   milestone: $("#milestone"),
   live: $("#live"),
+  speed: $("#hudSpeed"),
+  fire: $("#fireBtn"),
+  fireTouch: $("#fireTouch"),
 };
 
 const pad = (n) => String(n).padStart(5, "0");
-const fmt = (n) => Math.round(n).toLocaleString("en-US");
 
 function icon(name, cls = "ico") {
   const ns = "http://www.w3.org/2000/svg";
@@ -56,14 +61,28 @@ function make(tag, cls, text) {
 }
 
 // ---------- Feedback ----------
-let toastTimer = 0;
+const toasts = [];
+let toastBusy = false;
 function toast(text, iconName) {
+  if (toasts.length > 3) toasts.shift();
+  toasts.push([text, iconName]);
+  if (!toastBusy) nextToast();
+}
+function nextToast() {
+  const item = toasts.shift();
+  if (!item) {
+    toastBusy = false;
+    return;
+  }
+  toastBusy = true;
   el.toast.replaceChildren();
-  if (iconName) el.toast.append(icon(iconName));
-  el.toast.append(text);
+  if (item[1]) el.toast.append(icon(item[1]));
+  el.toast.append(item[0]);
   el.toast.classList.add("is-on");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.toast.classList.remove("is-on"), 2200);
+  setTimeout(() => {
+    el.toast.classList.remove("is-on");
+    setTimeout(nextToast, 260);
+  }, 2000);
 }
 
 function milestone(n) {
@@ -84,6 +103,7 @@ function unlockTrophies() {
 }
 
 function checkScoreTrophies(score) {
+  if (demo) return;
   for (const id of ["s500", "s1500", "s3000"]) {
     const t = TROPHIES.find((x) => x.id === id);
     if (!data.trophies[id] && score >= t.goal) {
@@ -95,9 +115,25 @@ function checkScoreTrophies(score) {
 }
 
 // ---------- HUD ----------
-const shown = { score: -1, powers: "", beat: false };
+const shown = { score: -1, powers: "", beat: false, speed: "" };
+function setFire(meter, ready, active) {
+  for (const b of [el.fire, el.fireTouch]) {
+    b.style.setProperty("--p", active ? 1 : meter.toFixed(3));
+    b.classList.toggle("is-ready", ready);
+    b.classList.toggle("is-active", active);
+    b.disabled = !ready;
+  }
+  const label = active ? "Fire breath, burning" : ready ? "Fire breath ready" : `Fire breath, charging ${Math.round(meter * 100)} percent`;
+  el.fire.setAttribute("aria-label", `${label} (F)`);
+  el.fireTouch.setAttribute("aria-label", label);
+}
 function hudFrame(g) {
   if (g.state !== "playing" && g.state !== "dying") return;
+  const sp = `${g.speedFactor().toFixed(1)}x`;
+  if (sp !== shown.speed) {
+    shown.speed = sp;
+    el.speed.textContent = sp;
+  }
   if (g.score !== shown.score) {
     shown.score = g.score;
     el.score.textContent = pad(g.score);
@@ -133,7 +169,8 @@ const game = new Game($("#game"), {
   sound,
   settings: data.settings,
   skin: skinById(data.skin),
-  autopilot: params.has("demo"),
+  autopilot: demo,
+  getBest: () => data.best,
   onResize(v) {
     el.app.style.setProperty("--ground", `${v.ground * v.scale}px`);
   },
@@ -144,7 +181,12 @@ const game = new Game($("#game"), {
   onPower(kind) {
     toast(POWER_NAMES[kind], kind === "wings" ? "feather" : kind);
   },
-  onMilestone: milestone,
+  onMilestone(n) {
+    milestone(n);
+    sound.whoosh();
+    toast(`Speed up! ${game.speedFactor().toFixed(1)}x`, "bolt");
+  },
+  onFire: setFire,
   onDawn() {
     toast("You made it through the night!", "trophy");
   },
@@ -154,6 +196,7 @@ const game = new Game($("#game"), {
 // ---------- Screens ----------
 let mode = "title";
 let counted = {};
+let runId = 0;
 let lastRun = null;
 let overAt = 0;
 
@@ -164,7 +207,9 @@ function showScreen(name) {
   el.pause.hidden = name !== "paused";
   el.over.hidden = name !== "over";
   el.hud.hidden = !(name === "playing" || name === "paused");
-  el.touch.hidden = !(name === "playing" && coarse && data.settings.touch);
+  const touchOn = coarse && data.settings.touch;
+  el.touch.hidden = !(name === "playing" && touchOn);
+  el.app.dataset.touch = touchOn ? "on" : "off";
   if (name === "playing") document.activeElement?.blur?.();
   if (name === "paused") $("#resumeBtn").focus();
   if (name === "over") $("#againBtn").focus();
@@ -174,16 +219,24 @@ function showScreen(name) {
 function refreshTitle() {
   $("#titleBest").textContent = fmt(data.best);
   $("#titleGems").textContent = fmt(data.gems);
+  const m = dailyMissions(data);
+  const open = m.list.filter((x) => !x.done).length + (data.giftDay !== today() ? 1 : 0);
+  const badge = $("#missionBadge");
+  badge.hidden = open === 0;
+  badge.textContent = open;
 }
 
 function startRun() {
   sound.unlock();
   sound.startMusic();
   counted = {};
+  runId = Date.now();
   shown.score = -1;
   shown.beat = false;
   shown.powers = "";
+  shown.speed = "";
   el.powers.replaceChildren();
+  setFire(0, false, false);
   el.hud.classList.remove("is-best");
   el.best.textContent = pad(data.best);
   el.gems.textContent = "0";
@@ -217,6 +270,11 @@ function goHome() {
 function gameOver(r) {
   lastRun = r;
   overAt = performance.now();
+  if (demo) {
+    $("#overScore").textContent = fmt(r.score);
+    showScreen("over");
+    return;
+  }
   const prevBest = data.best;
   // A revived run reports its totals again, so only the new part is added.
   const add = (k) => r[k] - (counted[k] || 0);
@@ -228,8 +286,16 @@ function gameOver(r) {
   data.shieldSaves += add("shieldSaves");
   data.distance += add("distance");
   data.time += add("time");
-  if (!counted.run) data.runs++;
+  data.burned += add("burned");
+  data.near += add("near");
+  const delta = { jumps: add("jumps"), ducked: add("ducked"), burned: add("burned"), near: add("near"), powers: add("powers") };
+  const newRun = !counted.run;
+  if (newRun) data.runs++;
   counted = { ...r, run: true };
+  data.topRuns = [...data.topRuns.filter((x) => x.id !== runId), { id: runId, score: r.score, date: Date.now() }]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5);
+  for (const m of applyRun(data, r, delta, newRun)) toast(`Mission done: +${missionReward(m)} gems`, "target");
   const newBest = r.score > prevBest;
   if (newBest) data.best = r.score;
   data.bestGems = Math.max(data.bestGems, r.gems);
@@ -241,7 +307,7 @@ function gameOver(r) {
   $("#overScore").textContent = fmt(r.score);
   $("#overBest").textContent = fmt(data.best);
   $("#overGems").textContent = `+${r.gems}`;
-  $("#overJumps").textContent = fmt(r.jumps);
+  $("#overBurned").textContent = fmt(r.burned);
   $("#overBadge").hidden = !(newBest && prevBest > 0);
   $("#reviveBtn").hidden = r.revived || data.gems < REVIVE_COST;
   showScreen("over");
@@ -264,7 +330,7 @@ function revive() {
 
 async function share() {
   const score = lastRun ? lastRun.score : data.best;
-  const text = `I scored ${fmt(score)} in Pebble Run. Can you beat it?`;
+  const text = `My dragon ran ${fmt(score)} in Pebble Run. Can you beat it?`;
   const url = location.origin;
   try {
     if (navigator.share) await navigator.share({ title: "Pebble Run", text, url });
@@ -311,6 +377,11 @@ addEventListener("keydown", (e) => {
       e.preventDefault();
       startRun();
     }
+    return;
+  }
+  if (mode === "playing" && (e.code === "KeyF" || e.code === "Enter")) {
+    e.preventDefault();
+    game.breathe();
     return;
   }
   if (e.key === "Escape" || e.code === "KeyP") {
@@ -370,6 +441,8 @@ function holdButton(btn, down, up) {
   btn.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 holdButton($("#jumpBtn"), () => game.press(), () => game.release());
+holdButton(el.fireTouch, () => game.breathe(), () => {});
+el.fire.addEventListener("click", () => game.breathe());
 holdButton($("#duckBtn"), () => game.setDuck(true), () => game.setDuck(false));
 
 // Pause when the app goes to the background.
@@ -387,7 +460,7 @@ addEventListener("blur", pauseGame);
 let sheet = null;
 let sheetReturn = null;
 const behind = [el.title, el.pause, el.over, el.hud];
-const renderers = { "#shopSheet": renderShop, "#trophySheet": renderTrophies, "#settingsSheet": syncSettings };
+const renderers = { "#shopSheet": renderShop, "#trophySheet": renderTrophies, "#settingsSheet": syncSettings, "#missionSheet": renderMissions };
 
 function openSheet(id, from) {
   renderers[id]?.();
@@ -423,12 +496,12 @@ function drawPreview(cv, s) {
   const c = cv.getContext("2d");
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, cv.width, cv.height);
-  c.setTransform(3.1, 0, 0, 3.1, cv.width * 0.5 + 6, cv.height * 0.84);
-  c.fillStyle = "rgba(30,24,56,0.14)";
+  c.setTransform(2.75, 0, 0, 2.75, cv.width * 0.5 + 8, cv.height * 0.86);
+  c.fillStyle = "rgba(30,24,56,0.16)";
   c.beginPath();
-  c.ellipse(0, 1.5, 17, 3.4, 0, 0, Math.PI * 2);
+  c.ellipse(-2, 1.5, 24, 3.4, 0, 0, Math.PI * 2);
   c.fill();
-  drawPebble(c, s, { run: 0.6, wind: 0.8 }, 0.35);
+  drawPebble(c, s, { run: 0.6, wind: 0.8, open: 0.55 }, 0.35);
 }
 
 function renderShop(focusId) {
@@ -475,7 +548,7 @@ function renderShop(focusId) {
         save(data);
         game.setSkin(s);
         sound.power();
-        toast(`${s.name} unlocked`, "shirt");
+        toast(`${s.name} look unlocked`, "shirt");
         renderShop(s.id);
       });
     }
@@ -505,6 +578,18 @@ function renderTrophies() {
       return d;
     }),
   );
+  const top = $("#topRuns");
+  if (!data.topRuns.length) {
+    top.replaceChildren(make("li", "empty", "No runs yet. Your best five will show here."));
+  } else {
+    top.replaceChildren(
+      ...data.topRuns.map((x) => {
+        const li = make("li");
+        li.append(make("b", "", fmt(x.score)), make("span", "", shortDate(x.date)));
+        return li;
+      }),
+    );
+  }
   $("#trophyList").replaceChildren(
     ...TROPHIES.map((t) => {
       const isDone = !!data.trophies[t.id];
@@ -526,6 +611,39 @@ function renderTrophies() {
     }),
   );
 }
+
+// Missions and the daily gift
+function renderMissions() {
+  const m = dailyMissions(data);
+  $("#missionGems").textContent = fmt(data.gems);
+  const claimed = data.giftDay === today();
+  const btn = $("#giftBtn");
+  btn.disabled = claimed;
+  btn.textContent = claimed ? "Claimed" : `Claim ${GIFT}`;
+  $("#giftText").textContent = claimed ? "Come back tomorrow for more." : `${GIFT} free gems, every day.`;
+  $("#missionList").replaceChildren(
+    ...m.list.map((x) => {
+      const li = make("li", `mission${x.done ? " is-done" : ""}`);
+      const reward = make("span", "mission__reward");
+      reward.append(icon(x.done ? "check" : "gem", x.done ? "ico" : "ico ico--gem"), x.done ? "Done" : `+${missionReward(x)}`);
+      const bar = make("div", "mission__bar");
+      const fill = make("i");
+      fill.style.width = `${(x.progress / x.goal) * 100}%`;
+      bar.append(fill);
+      li.append(make("h3", "", missionText(x)), reward, bar, make("p", "mission__count", `${fmt(x.progress)} / ${fmt(x.goal)}`));
+      return li;
+    }),
+  );
+}
+$("#giftBtn").addEventListener("click", () => {
+  if (data.giftDay === today()) return;
+  data.giftDay = today();
+  data.gems += GIFT;
+  save(data);
+  sound.power();
+  toast(`+${GIFT} gems`, "gift");
+  renderMissions();
+});
 
 // Settings
 function syncSettings() {
@@ -609,7 +727,7 @@ if (document.fullscreenEnabled && !standalone) {
   });
 }
 
-if (coarse) $("#hint").textContent = "Tap to jump, hold for a higher jump. Swipe down to duck.";
+if (coarse) $("#hint").textContent = "Tap to jump, swipe down to duck, flame button to breathe fire.";
 refreshTitle();
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {

@@ -36,6 +36,44 @@ const BASALT = { light: "#62546e", mid: "#3a3145", dark: "#211a29" };
 const LAVA_OUT = "#ff6a1f";
 const LAVA_IN = "#ffd66b";
 
+// Gradients are made once per canvas in local space and reused every frame (smoother on phones).
+const cache = new WeakMap();
+function grads(ctx) {
+  let g = cache.get(ctx);
+  if (g) return g;
+  const glow = (rgb) => {
+    const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gr.addColorStop(0, `rgba(${rgb},1)`);
+    gr.addColorStop(1, `rgba(${rgb},0)`);
+    return gr;
+  };
+  const beetle = ctx.createRadialGradient(-1, -5, 1, 3, 0, 15);
+  beetle.addColorStop(0, "#c58bff");
+  beetle.addColorStop(0.45, "#7b3fe4");
+  beetle.addColorStop(1, "#2a1460");
+  const crust = ctx.createRadialGradient(-6, -7, 2, 0, 0, 19.5);
+  crust.addColorStop(0, BASALT.light);
+  crust.addColorStop(0.6, BASALT.mid);
+  crust.addColorStop(1, BASALT.dark);
+  const heat = ctx.createRadialGradient(6, 8, 2, 4, 6, 19.5);
+  heat.addColorStop(0, "rgba(255,120,40,0.35)");
+  heat.addColorStop(1, "rgba(255,120,40,0)");
+  g = { lava: glow("255,116,36"), ice: glow("90,235,255"), beetle, crust, heat };
+  cache.set(ctx, g);
+  return g;
+}
+
+function glowAt(ctx, grad, cx, cy, r, a) {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = Math.min(1, a);
+  ctx.translate(cx, cy);
+  ctx.scale(r, r);
+  ctx.fillStyle = grad;
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
+}
+
 function path(ctx, x, base, w, h, pts) {
   ctx.beginPath();
   for (let i = 0; i < pts.length; i++) {
@@ -62,14 +100,7 @@ function shadow(ctx, cx, ground, rx) {
 
 // Warm glow on the ground around a lava obstacle (stronger at night).
 function halo(ctx, cx, cy, r, P, k = 1) {
-  const a = (0.16 + 0.42 * P.glow) * k;
-  ctx.globalCompositeOperation = "lighter";
-  const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
-  g.addColorStop(0, `rgba(255,116,36,${a})`);
-  g.addColorStop(1, "rgba(255,116,36,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-  ctx.globalCompositeOperation = "source-over";
+  glowAt(ctx, grads(ctx).lava, cx, cy, r, (0.16 + 0.42 * P.glow) * k);
 }
 
 function cracks(ctx, x, base, w, h, lines, t) {
@@ -117,14 +148,47 @@ const SPIRE = {
   cracks: [[[0.52, 0.86], [0.44, 0.58], [0.52, 0.32], [0.46, 0.04]]],
 };
 
-function lavaRock(ctx, shape, x, ground, w, h, P, t) {
-  halo(ctx, x + w / 2, ground - 2, w * 0.95, P);
-  shadow(ctx, x + w / 2, ground, w * 0.58);
+// Rock bodies (facets + rim light) are cached as images per screen scale and time-of-day step;
+// only the glowing cracks, the glow and the shadow are drawn live.
+const bodies = new Map();
+let bodyScale = 0;
+const PAD = 2;
+function body(key, w, h, px, draw) {
+  if (px !== bodyScale) {
+    bodies.clear();
+    bodyScale = px;
+  }
+  let img = bodies.get(key);
+  if (!img) {
+    img = document.createElement("canvas");
+    img.width = Math.ceil((w + PAD * 2) * px);
+    img.height = Math.ceil((h + PAD * 2) * px);
+    const c = img.getContext("2d");
+    c.setTransform(px, 0, 0, px, PAD * px, PAD * px);
+    draw(c);
+    bodies.set(key, img);
+    if (bodies.size > 160) bodies.delete(bodies.keys().next().value);
+  }
+  return img;
+}
+
+function rockBody(ctx, shape, x, ground, w, h, P) {
   poly(ctx, x, ground, w, h, shape.outer, BASALT.mid);
   poly(ctx, x, ground, w, h, shape.light, BASALT.light);
   poly(ctx, x, ground, w, h, shape.dark, BASALT.dark);
-  cracks(ctx, x, ground, w, h, shape.cracks, t);
   rim(ctx, x, ground, w, h, shape.outer, P);
+}
+
+function lavaRock(ctx, shape, x, ground, w, h, P, t, px, pk, kind) {
+  halo(ctx, x + w / 2, ground - 2, w * 0.95, P);
+  shadow(ctx, x + w / 2, ground, w * 0.58);
+  if (px) {
+    const img = body(kind + "|" + pk, w, h, px, (c) => rockBody(c, shape, 0, h, w, h, P));
+    ctx.drawImage(img, x - PAD, ground - h - PAD, w + PAD * 2, h + PAD * 2);
+  } else {
+    rockBody(ctx, shape, x, ground, w, h, P);
+  }
+  cracks(ctx, x, ground, w, h, shape.cracks, t);
 }
 
 const SHARDS = [
@@ -133,17 +197,9 @@ const SHARDS = [
   [0.78, 0.22, 0.6, 0.1],
 ];
 
-function crystals(ctx, x, ground, P, t) {
+function crystalBody(ctx, x, ground) {
   const w = 48;
   const h = 40;
-  shadow(ctx, x + 24, ground, 26);
-  ctx.globalCompositeOperation = "lighter";
-  const g = ctx.createRadialGradient(x + 26, ground - 18, 2, x + 26, ground - 18, 42);
-  g.addColorStop(0, `rgba(90,235,255,${0.2 + 0.4 * P.glow})`);
-  g.addColorStop(1, "rgba(90,235,255,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(x - 16, ground - 60, 84, 84);
-  ctx.globalCompositeOperation = "source-over";
   for (const [cx, sw, sh, lean] of SHARDS) {
     const bx = x + cx * w;
     const hw = (sw * w) / 2;
@@ -174,6 +230,17 @@ function crystals(ctx, x, ground, P, t) {
     ctx.stroke();
   }
   poly(ctx, x, ground, w, 12, [[0, 0], [0.08, 0.8], [0.35, 1], [0.7, 0.9], [0.95, 0.7], [1, 0]], BASALT.dark);
+}
+
+function crystals(ctx, x, ground, P, t, px) {
+  shadow(ctx, x + 24, ground, 26);
+  glowAt(ctx, grads(ctx).ice, x + 26, ground - 18, 42, 0.2 + 0.4 * P.glow);
+  if (px) {
+    const img = body("crystals", 48, 40, px, (c) => crystalBody(c, 0, 40));
+    ctx.drawImage(img, x - PAD, ground - 40 - PAD, 48 + PAD * 2, 40 + PAD * 2);
+  } else {
+    crystalBody(ctx, x, ground);
+  }
   const k = (t * 0.7) % 1;
   if (k < 0.15) {
     const s = 4 * (1 - Math.abs(k - 0.075) / 0.075);
@@ -219,11 +286,7 @@ function buzzer(ctx, o, ground, P) {
   ctx.moveTo(-14, -4);
   ctx.quadraticCurveTo(-18, -10, -21, -11);
   ctx.stroke();
-  const g = ctx.createRadialGradient(-1, -5, 1, 3, 0, 15);
-  g.addColorStop(0, "#c58bff");
-  g.addColorStop(0.45, "#7b3fe4");
-  g.addColorStop(1, "#2a1460");
-  ctx.fillStyle = g;
+  ctx.fillStyle = grads(ctx).beetle;
   ctx.beginPath();
   ctx.ellipse(3, 0, 14, 8.5, 0, 0, TAU);
   ctx.fill();
@@ -267,11 +330,8 @@ function roller(ctx, o, ground, P, t) {
   shadow(ctx, cx, ground, 19);
   ctx.save();
   ctx.translate(cx, cy);
-  const crust = ctx.createRadialGradient(-6, -7, 2, 0, 0, r);
-  crust.addColorStop(0, BASALT.light);
-  crust.addColorStop(0.6, BASALT.mid);
-  crust.addColorStop(1, BASALT.dark);
-  ctx.fillStyle = crust;
+  const G = grads(ctx);
+  ctx.fillStyle = G.crust;
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, TAU);
   ctx.fill();
@@ -297,10 +357,7 @@ function roller(ctx, o, ground, P, t) {
   ctx.globalAlpha = 1;
   ctx.restore();
   // Heat glow on the side facing away from the light, sunlit rim on top
-  const heat = ctx.createRadialGradient(6, 8, 2, 4, 6, r);
-  heat.addColorStop(0, "rgba(255,120,40,0.35)");
-  heat.addColorStop(1, "rgba(255,120,40,0)");
-  ctx.fillStyle = heat;
+  ctx.fillStyle = G.heat;
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, TAU);
   ctx.fill();
@@ -314,21 +371,22 @@ function roller(ctx, o, ground, P, t) {
   ctx.restore();
 }
 
-function drawKind(ctx, kind, x, ground, P, o, t) {
+function drawKind(ctx, kind, x, ground, P, o, t, px, pk) {
   switch (kind) {
-    case "rock": return lavaRock(ctx, ROCK, x, ground, 30, 26, P, t);
-    case "boulder": return lavaRock(ctx, BOULDER, x, ground, 42, 42, P, t);
-    case "spire": return lavaRock(ctx, SPIRE, x, ground, 24, 60, P, t);
-    case "crystals": return crystals(ctx, x, ground, P, t + x * 0.01);
+    case "rock": return lavaRock(ctx, ROCK, x, ground, 30, 26, P, t, px, pk, kind);
+    case "boulder": return lavaRock(ctx, BOULDER, x, ground, 42, 42, P, t, px, pk, kind);
+    case "spire": return lavaRock(ctx, SPIRE, x, ground, 24, 60, P, t, px, pk, kind);
+    case "crystals": return crystals(ctx, x, ground, P, t + x * 0.01, px);
     case "buzzer": return buzzer(ctx, o, ground, P);
     case "roller": return roller(ctx, o, ground, P, t);
   }
 }
 
-export function drawObstacle(ctx, o, P, ground, t) {
+// px (screen pixels per world unit) and pk (time-of-day step) turn on the cached rock bodies.
+export function drawObstacle(ctx, o, P, ground, t, px, pk) {
   if (o.parts) {
-    for (const part of o.parts) drawKind(ctx, part.kind, o.x + part.dx, ground, P, o, o.t + part.dx);
+    for (const part of o.parts) drawKind(ctx, part.kind, o.x + part.dx, ground, P, o, o.t + part.dx, px, pk);
   } else {
-    drawKind(ctx, o.kind, o.x, ground, P, o, o.t);
+    drawKind(ctx, o.kind, o.x, ground, P, o, o.t, px, pk);
   }
 }

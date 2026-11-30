@@ -1,7 +1,7 @@
 /* ===== Font (latin subset only, self-hosted so it works offline) ===== */
 @font-face {
   font-family: "Fredoka";
-  src: url("../node_modules/@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2") format("woff2-variations");
+  src: url("/fonts/fredoka.woff2") format("woff2-variations");
   font-weight: 300 700;
   font-display: swap;
 }
@@ -18,12 +18,12 @@
   --accent-deep: #96300f;
   --gold: #ffc24b;
   --mint: #2f9a77;
-  --glass: rgba(18, 13, 42, 0.46);
+  --glass: rgba(18, 13, 42, 0.58);
   --glass-line: rgba(255, 255, 255, 0.18);
   --shadow: 0 24px 60px rgba(12, 8, 36, 0.38);
   --radius: 22px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --font: "Fredoka", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  --font: "Fredoka", system-ui, sans-serif;
   --ground: 70vh;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -104,6 +104,13 @@ input {
   height: 100%;
 }
 
+.vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, rgba(12, 8, 32, 0) 55%, rgba(12, 8, 32, 0.3) 100%);
+  pointer-events: none;
+}
+
 /* ===== Buttons ===== */
 .btn {
   position: relative;
@@ -177,8 +184,6 @@ input {
   color: #ffffff;
   font-size: 16px;
   box-shadow: inset 0 0 0 1px var(--glass-line);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
 }
 .btn--ghost:hover {
   background: rgba(18, 13, 42, 0.62);
@@ -247,8 +252,6 @@ input {
   font-size: 18px;
   cursor: pointer;
   box-shadow: inset 0 0 0 1px var(--glass-line);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
   transition:
     transform 0.16s var(--ease),
     background-color 0.16s;
@@ -309,8 +312,6 @@ input {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   box-shadow: inset 0 0 0 1px var(--glass-line);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
 }
 .pill__label {
   font-size: 12px;
@@ -388,7 +389,7 @@ input {
   gap: 8px;
   width: 100%;
 }
-.title__bar .icon-btn {
+.title__bar button:first-of-type {
   margin-left: auto;
 }
 .chip {
@@ -404,8 +405,6 @@ input {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   box-shadow: inset 0 0 0 1px var(--glass-line);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
 }
 .chip__label {
   font-size: 12px;
@@ -435,7 +434,7 @@ input {
   text-shadow:
     0 4px 0 #2a1f55,
     0 9px 0 rgba(42, 31, 85, 0.35),
-    0 20px 44px rgba(16, 8, 48, 0.45);
+    0 14px 20px rgba(16, 8, 48, 0.35);
 }
 .logo span {
   display: block;
@@ -796,8 +795,6 @@ input {
   font-size: 30px;
   pointer-events: auto;
   touch-action: none;
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
   transition:
     transform 0.1s var(--ease),
     background-color 0.1s;
@@ -920,6 +917,235 @@ input {
   }
 }
 
+/* ===== Fire breath, speed, missions ===== */
+.pill--speed {
+  gap: 6px;
+  font-size: 15px;
+}
+.pill--speed .ico {
+  color: var(--gold);
+  font-size: 14px;
+}
+.fire-btn,
+.touch__btn--fire {
+  --p: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(#ff8a2a calc(var(--p) * 360deg), rgba(255, 255, 255, 0.18) 0);
+  color: #ffffff;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+}
+.fire-btn {
+  width: 50px;
+  height: 50px;
+  font-size: 20px;
+  transition: transform 0.15s var(--ease);
+}
+.fire-btn::before,
+.touch__btn--fire::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: rgba(18, 13, 42, 0.78);
+  transition: background-color 0.2s var(--ease);
+}
+.fire-btn .ico,
+.touch__btn--fire .ico {
+  position: relative;
+}
+.fire-btn__key {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+.fire-btn:disabled,
+.touch__btn--fire:disabled {
+  cursor: default;
+}
+.fire-btn:not(:disabled):active {
+  transform: scale(0.92);
+}
+.fire-btn.is-ready::before,
+.touch__btn--fire.is-ready::before {
+  background: radial-gradient(circle at 50% 38%, #ffc35a, #d2461c);
+}
+.fire-btn.is-ready,
+.touch__btn--fire.is-ready {
+  animation: ready 0.9s var(--ease) infinite alternate;
+}
+.fire-btn.is-active::before,
+.touch__btn--fire.is-active::before {
+  background: #ffe08a;
+}
+.fire-btn.is-active,
+.touch__btn--fire.is-active {
+  color: var(--ink);
+}
+.app[data-touch="on"] .fire-btn {
+  display: none;
+}
+.touch__btn--fire {
+  width: 76px;
+  height: 76px;
+  font-size: 30px;
+}
+@keyframes ready {
+  from {
+    box-shadow: 0 0 0 0 rgba(255, 138, 42, 0.65);
+  }
+  to {
+    box-shadow: 0 0 0 12px rgba(255, 138, 42, 0);
+  }
+}
+
+.dot-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.gift {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+  padding: 14px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #fff1cf, #ffe0ad);
+}
+.gift__icon {
+  color: var(--accent);
+  font-size: 28px;
+}
+.gift h3 {
+  font-size: 17px;
+}
+.gift p {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.btn--gift {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 4px 0 var(--accent-deep);
+}
+.btn--gift:disabled {
+  background: rgba(30, 24, 56, 0.08);
+  color: var(--ink-2);
+  box-shadow: none;
+  opacity: 1;
+}
+.missions {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+.mission {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--card-2);
+}
+.mission h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.mission__reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.mission__reward .ico--gem {
+  color: #c98a00;
+}
+.mission__bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e2d6c3;
+}
+.mission__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mint);
+}
+.mission__count {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.mission.is-done {
+  background: #dcf1e6;
+}
+.sheet__intro--small {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.top-runs {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+  counter-reset: run;
+}
+.top-runs li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--card-2);
+  font-variant-numeric: tabular-nums;
+  counter-increment: run;
+}
+.top-runs li::before {
+  content: counter(run) ".";
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.top-runs b {
+  margin-right: auto;
+  font-size: 17px;
+}
+.top-runs span {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.top-runs .empty::before {
+  content: none;
+}
+
 /* ===== Layout by screen shape ===== */
 /* Tall phones: buttons sit in the earth under the running line; touch buttons are bigger. */
 @media (max-aspect-ratio: 4/5) {
@@ -944,6 +1170,10 @@ input {
   .touch__btn--jump {
     width: 112px;
     height: 112px;
+  }
+  .touch__btn--fire {
+    width: 96px;
+    height: 96px;
   }
 }
 /* Short tall phones (e.g. 360x640): tighter actions, no hint line. */

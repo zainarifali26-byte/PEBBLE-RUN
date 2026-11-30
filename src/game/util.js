@@ -44,3 +44,11 @@ export function mixHex(a, b, t) {
 
 export const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 export const hexA = (hex, a) => rgba(hexToRgb(hex), a);
+
+// 12345 -> "12,345". Written by hand: the browser's toLocaleString costs a lot the first time it runs.
+export const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const shortDate = (ms) => {
+  const d = new Date(ms);
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+};
