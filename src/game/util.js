@@ -43,3 +43,4 @@ export function mixHex(a, b, t) {
 }
 
 export const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+export const hexA = (hex, a) => rgba(hexToRgb(hex), a);

@@ -10,7 +10,7 @@ Pebble Run is an original game: the character, art, sound and music are all made
 
 - **Tight controls.** Jump with Space, Up or a tap; hold for a higher jump. Duck with Down or a swipe; in the air it drops you fast. Jumps pressed a moment early still count.
 - **A living world.** The sky moves from day to sunset to a starry night with a moon, fireflies and shooting stars, then back to sunrise. Three parallax layers of mountains, mesas and dunes, and fossils in the ground.
-- **Obstacles that grow with you:** rocks, boulders, glowing crystals, stone spires, flying beetles at three heights, double obstacles and rolling boulders.
+- **Obstacles you can always see:** dark lava rocks and boulders with glowing cracks and rising embers, obsidian spikes, glowing crystals, flying beetles at three heights, double obstacles and a rolling magma ball. They grow harder as you go.
 - **Gems and power-ups:** collect gems in arcs and lines. Shield saves you once, magnet pulls gems in, wings give a double jump.
 - **Six outfits** for Pebble, unlocked with gems (no real money anywhere).
 - **Ten trophies** and lifetime stats (runs, distance, gems, jumps, time played).
@@ -41,9 +41,10 @@ src/main.js           screens, controls, saving, outfits, trophies, install and 
 src/style.css         the interface
 src/game/Game.js      loop, physics, spawning, collisions, power-ups, scoring, rendering
 src/game/World.js     sky, sun and moon, stars, parallax layers, ground
-src/game/pebble-draw.js  Pebble, drawn with canvas paths (also used for previews and icons)
+src/game/pebble-draw.js  Pebble, drawn with canvas paths and 3D-style shading (also used for previews and icons)
 src/game/obstacles.js, items.js, Particles.js, Sound.js, palette.js, skins.js, trophies.js, store.js
 tools/icon.html       dev tool that renders the app icons with the same drawing code
+tools/lineup.html     dev tool that shows Pebble and every obstacle, large, by day and by night
 vite.config.js        build, plus the plugin that writes sw.js with the full offline file list
 ```
 

@@ -6,25 +6,25 @@ const RAW = {
     skyTop: "#6cb6ea", skyMid: "#a9d7ef", skyBot: "#ffe3bf", far: "#a8bfdb", mid: "#e0ad83", near: "#c98556",
     groundTop: "#f7d39e", ground: "#eab47a", soilA: "#d39560", soilB: "#b5764b", soilC: "#8a5538", soilLine: "#b8774c",
     deco: "#a86a42", cloud: "#ffffff", objLight: "#c3ae97", objMid: "#9a8570", objDark: "#6f5c4c", haze: "#ffe6c6",
-    sunGlow: "#fff1c2", starA: 0, cloudA: 0.92, glow: 0,
+    rim: "#fff0d2", sunGlow: "#fff1c2", starA: 0, cloudA: 0.92, glow: 0,
   },
   sunset: {
     skyTop: "#4a5bc6", skyMid: "#c67ba3", skyBot: "#ffa86e", far: "#8a76b8", mid: "#c46f6c", near: "#9c4e52",
     groundTop: "#f2a07a", ground: "#d9825f", soilA: "#b96748", soilB: "#94503d", soilC: "#683a32", soilLine: "#9a5640",
     deco: "#87473a", cloud: "#ffc7aa", objLight: "#cf9483", objMid: "#a06c5e", objDark: "#704842", haze: "#ffad75",
-    sunGlow: "#ffb27a", starA: 0.18, cloudA: 0.88, glow: 0.35,
+    rim: "#ffc29a", sunGlow: "#ffb27a", starA: 0.18, cloudA: 0.88, glow: 0.35,
   },
   night: {
     skyTop: "#060920", skyMid: "#141a4a", skyBot: "#2f306f", far: "#1f2353", mid: "#29275e", near: "#24204e",
     groundTop: "#5b4f90", ground: "#3d3570", soilA: "#2f2a5c", soilB: "#25224c", soilC: "#18163a", soilLine: "#463f7a",
     deco: "#4d4585", cloud: "#3c4080", objLight: "#7570aa", objMid: "#524d86", objDark: "#353060", haze: "#30316f",
-    sunGlow: "#c9d4ff", starA: 1, cloudA: 0.55, glow: 1,
+    rim: "#bdb6ff", sunGlow: "#c9d4ff", starA: 1, cloudA: 0.55, glow: 1,
   },
   dawn: {
     skyTop: "#3b58ac", skyMid: "#9b86c1", skyBot: "#ffc1a0", far: "#7d8bc0", mid: "#c99286", near: "#a06a66",
     groundTop: "#f4bd96", ground: "#d99c7a", soilA: "#bb7a5e", soilB: "#975c49", soilC: "#6c4038", soilLine: "#a36650",
     deco: "#8c5446", cloud: "#ffdac8", objLight: "#c9a497", objMid: "#9a786b", objDark: "#6d5048", haze: "#ffc4a4",
-    sunGlow: "#ffd0b0", starA: 0.35, cloudA: 0.88, glow: 0.4,
+    rim: "#ffd6bf", sunGlow: "#ffd0b0", starA: 0.35, cloudA: 0.88, glow: 0.4,
   },
 };
 

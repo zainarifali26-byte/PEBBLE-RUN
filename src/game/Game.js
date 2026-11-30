@@ -3,7 +3,7 @@
 import { World } from "./World.js";
 import { Particles } from "./Particles.js";
 import { drawPebble } from "./pebble-draw.js";
-import { makeObstacle, makePair, drawObstacle } from "./obstacles.js";
+import { makeObstacle, makePair, drawObstacle, LAVA } from "./obstacles.js";
 import { drawItem, POWER_COLOR } from "./items.js";
 import { DAWN_AT } from "./palette.js";
 import { TAU, clamp, rand, pick, weighted } from "./util.js";
@@ -229,9 +229,13 @@ export class Game {
       o.t += dt;
       if (o.roll) {
         o.rot -= (v * dt) / 19.5;
-        if (Math.random() < dt * 12) {
-          this.fx.add("puff", o.x + 34, this.view.ground - 2, rand(10, 50), rand(-20, -5), 0.5, rand(2, 4), this.world.pal.groundTop);
+        if (Math.random() < dt * 16) {
+          this.fx.add("puff", o.x + 36, this.view.ground - rand(4, 30), rand(20, 60), rand(-30, -8), 0.6, rand(2, 4), "rgba(60,40,60,0.9)");
+          this.fx.add("dot", o.x + 30, this.view.ground - rand(6, 34), rand(30, 110), rand(-90, -20), 0.7, rand(1.2, 2.2), "#ffb048", 120, 1);
         }
+      } else if (o.x < this.view.w && Math.random() < dt * 2.2 && (LAVA.has(o.kind) || o.kind === "pair")) {
+        // Embers drifting up from the lava cracks
+        this.fx.add("dot", o.x + rand(6, o.w - 6), this.view.ground - rand(6, o.h * 0.7), rand(-30, 10), rand(-70, -30), 1, rand(1, 1.8), "#ffb048", -10, 0.6);
       }
       if (!o.counted && o.x + o.w < p.x - 16) {
         o.counted = true;
@@ -608,12 +612,19 @@ export class Game {
     W.drawLayers(ctx);
     W.drawGround(ctx);
 
+    // Soft contact shadow that shrinks and fades as Pebble rises
     const p = this.player;
     const lift = Math.min(1, p.y / 160);
-    ctx.fillStyle = `rgba(20,10,30,${0.2 * (1 - lift * 0.6)})`;
-    ctx.beginPath();
-    ctx.ellipse(p.x, g + 1.5, 16 * (1 - lift * 0.45) * (1 + p.duckT * 0.25), 3.4, 0, 0, TAU);
-    ctx.fill();
+    const sw = 18 * (1 - lift * 0.45) * (1 + p.duckT * 0.25);
+    ctx.save();
+    ctx.translate(p.x, g + 1.5);
+    ctx.scale(sw / 10, 0.3);
+    const sh = ctx.createRadialGradient(0, 0, 0, 0, 0, 10);
+    sh.addColorStop(0, `rgba(16,6,22,${0.42 * (1 - lift * 0.6)})`);
+    sh.addColorStop(1, "rgba(16,6,22,0)");
+    ctx.fillStyle = sh;
+    ctx.fillRect(-10, -10, 20, 20);
+    ctx.restore();
 
     for (const o of this.obstacles) if (!o.dead && o.x < v.w + 60) drawObstacle(ctx, o, W.pal, g, t);
     for (const it of this.items) if (it.x < v.w + 30) drawItem(ctx, it, g, t);

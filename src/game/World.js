@@ -296,6 +296,8 @@ export class World {
     this.tile(ctx, this.mid, MID_TW, 0.28, P.mid);
     this.haze(ctx, 70, 0.3);
     this.tile(ctx, this.near, NEAR_TW, 0.55, P.near);
+    // A little haze on the nearest hills too, so the obstacles in front stand out against them
+    this.haze(ctx, 46, 0.2);
   }
 
   drawGround(ctx) {
