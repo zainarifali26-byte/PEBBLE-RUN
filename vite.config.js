@@ -54,7 +54,10 @@ self.addEventListener("fetch", (e) => {
   };
 }
 
-export default defineConfig({
-  plugins: [offline()],
-  build: { target: "es2020", assetsInlineLimit: 0 },
-});
+// `vite build --mode itch` makes a version for itch.io: relative paths, no service worker
+// (itch serves games inside its own iframe subdomain, where an offline worker does not belong).
+export default defineConfig(({ mode }) => ({
+  base: mode === "itch" ? "./" : "/",
+  plugins: mode === "itch" ? [] : [offline()],
+  build: { target: "es2020", assetsInlineLimit: 0, outDir: mode === "itch" ? "dist-itch" : "dist" },
+}));

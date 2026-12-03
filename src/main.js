@@ -897,6 +897,6 @@ codeForm.addEventListener("submit", async (e) => {
 if (coarse) $("#hint").textContent = "Tap to jump, swipe down to duck, flame button to breathe fire.";
 refreshTitle();
 
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
+if (import.meta.env.PROD && import.meta.env.MODE !== "itch" && "serviceWorker" in navigator) {
   addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 }
