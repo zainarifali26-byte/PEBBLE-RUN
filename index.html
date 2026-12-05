@@ -87,7 +87,7 @@
             <button class="btn btn--ghost" type="button" data-sheet="#missionSheet"><svg class="ico"><use href="#i-target" /></svg><span class="lbl">Missions</span><span class="dot-badge" id="missionBadge" hidden></span></button>
             <button class="btn btn--ghost" type="button" data-sheet="#trophySheet"><svg class="ico"><use href="#i-trophy" /></svg><span class="lbl">Trophies</span></button>
           </div>
-          <button class="btn btn--install" id="installBtn" type="button" hidden><svg class="ico"><use href="#i-download" /></svg>Install the app</button>
+          <button class="btn btn--install" id="installBtn" type="button" hidden data-web-only><svg class="ico"><use href="#i-download" /></svg>Install the app</button>
           <p class="hint" id="hint">Space or Up to jump (hold for higher), Down to duck, F to breathe fire.</p>
         </div>
       </section>
@@ -125,10 +125,11 @@
           </dl>
           <button class="btn btn--play btn--block" id="againBtn" type="button" data-squash><svg class="ico"><use href="#i-restart" /></svg>Run again</button>
           <button class="btn btn--revive btn--block" id="reviveBtn" type="button" hidden><svg class="ico"><use href="#i-heart" /></svg>Keep going <span class="cost"><svg class="ico ico--gem"><use href="#i-gem" /></svg>25</span></button>
+          <button class="btn btn--block" id="reviveAdBtn" type="button" hidden><svg class="ico"><use href="#i-play" /></svg>Watch an ad: keep going</button>
           <div class="card__row">
             <button class="btn btn--block" id="overHomeBtn" type="button"><svg class="ico"><use href="#i-home" /></svg>Home</button>
             <button class="btn btn--block" type="button" data-sheet="#missionSheet"><svg class="ico"><use href="#i-target" /></svg>Missions</button>
-            <button class="btn btn--block" id="shareBtn" type="button"><svg class="ico"><use href="#i-share" /></svg>Share</button>
+            <button class="btn btn--block" id="shareBtn" type="button" data-web-only><svg class="ico"><use href="#i-share" /></svg>Share</button>
           </div>
         </div>
       </section>

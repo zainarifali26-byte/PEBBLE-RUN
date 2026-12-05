@@ -54,10 +54,18 @@ self.addEventListener("fetch", (e) => {
   };
 }
 
-// `vite build --mode itch` makes a version for itch.io: relative paths, no service worker
-// (itch serves games inside its own iframe subdomain, where an offline worker does not belong).
+// The CrazyGames build loads their SDK first (their docs ask for it in the head, before game code).
+function crazySdk() {
+  return {
+    name: "crazygames-sdk",
+    transformIndexHtml: () => [{ tag: "script", attrs: { src: "https://sdk.crazygames.com/crazygames-sdk-v3.js" }, injectTo: "head-prepend" }],
+  };
+}
+
+// `vite build --mode itch` and `--mode crazygames` make versions for those sites: relative paths and no
+// service worker (both serve games inside their own iframe, where an offline worker does not belong).
 export default defineConfig(({ mode }) => ({
-  base: mode === "itch" ? "./" : "/",
-  plugins: mode === "itch" ? [] : [offline()],
-  build: { target: "es2020", assetsInlineLimit: 0, outDir: mode === "itch" ? "dist-itch" : "dist" },
+  base: mode === "production" || mode === "development" ? "/" : "./",
+  plugins: mode === "production" ? [offline()] : mode === "crazygames" ? [crazySdk()] : [],
+  build: { target: "es2020", assetsInlineLimit: 0, chunkSizeWarningLimit: 800, outDir: { production: "dist", itch: "dist-itch", crazygames: "dist-crazy" }[mode] || "dist" },
 }));

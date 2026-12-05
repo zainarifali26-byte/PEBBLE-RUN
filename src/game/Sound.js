@@ -39,7 +39,7 @@ export class Sound {
     comp.ratio.value = 3;
     comp.connect(ctx.destination);
     this.master = ctx.createGain();
-    this.master.gain.value = 0.9;
+    this.master.gain.value = this.hush ? 0 : 0.9;
     this.master.connect(comp);
     this.sfx = ctx.createGain();
     this.sfx.gain.value = this.sfxOn ? 0.55 : 0;
@@ -64,6 +64,12 @@ export class Sound {
     else this.stopMusic();
   }
 
+  /** Silences everything (during an ad, or when the platform mutes the game) without changing
+   * the player's own sound and music settings. */
+  setHush(on) {
+    this.hush = on;
+    if (this.master) this.master.gain.value = on ? 0 : 0.9;
+  }
   suspend() {
     if (this.ctx && this.ctx.state === "running") this.ctx.suspend();
   }

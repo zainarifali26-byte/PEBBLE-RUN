@@ -11,6 +11,7 @@ import { fmt, shortDate } from "./game/util.js";
 import { unlockSecret, checkLifeCode, CODE_LIVES } from "./secret.js";
 import { anim, squash, stagger, shake, celebrate, reduced, EASE, DUR } from "./motion.js";
 import { dailyMissions, missionText, missionReward, applyRun, today, GIFT } from "./game/missions.js";
+import { crazyInit, crazyLoaded, crazyPlaying, crazyHappy, crazyBreakAd, crazyRewardAd, crazyReady, crazyStripWeb } from "./crazy.js";
 
 const $ = (s) => document.querySelector(s);
 const REVIVE_COST = 25;
@@ -201,10 +202,15 @@ let counted = {};
 let runId = 0;
 let lastRun = null;
 let overAt = 0;
+let rewardUsed = false; // a rewarded ad was watched this run: one per run, and no break ad after it
+let adBusy = false;
 
 function showScreen(name) {
   mode = name;
   el.app.dataset.mode = name;
+  // CrazyGames: play starts and stops with this screen (a pause from leaving the tab is not a stop)
+  if (name === "playing") crazyPlaying(true);
+  else if (name !== "paused" || (!document.hidden && document.hasFocus())) crazyPlaying(false);
   el.title.hidden = name !== "title";
   el.pause.hidden = name !== "paused";
   el.over.hidden = name !== "over";
@@ -244,6 +250,7 @@ function startRun() {
   el.gems.textContent = "0";
   el.score.textContent = pad(0);
   game.setSkin(skinById(data.skin));
+  rewardUsed = false;
   game.start();
   showScreen("playing");
 }
@@ -312,12 +319,14 @@ function gameOver(r) {
   $("#overBurned").textContent = fmt(r.burned);
   $("#overBadge").hidden = !(newBest && prevBest > 0);
   $("#reviveBtn").hidden = r.revived || data.gems < REVIVE_COST;
+  $("#reviveAdBtn").hidden = !crazyReady() || rewardUsed;
   $("#codeBtn").hidden = game.run.codeLives >= CODE_LIVES;
   showScreen("over");
   el.live.textContent = `Run over. Score ${r.score}. Best ${data.best}.`;
   if (newBest && prevBest > 0) {
     sound.best();
     game.celebrate();
+    crazyHappy();
   }
 }
 
@@ -347,7 +356,34 @@ async function share() {
 }
 
 $("#playBtn").addEventListener("click", startRun);
-$("#againBtn").addEventListener("click", startRun);
+// On CrazyGames, a break ad may play before the next run (the platform decides how often).
+async function runAgain() {
+  if (adBusy) return;
+  adBusy = true;
+  if (!rewardUsed) await crazyBreakAd();
+  adBusy = false;
+  startRun();
+}
+async function reviveWithAd() {
+  if (adBusy) return;
+  adBusy = true;
+  const btn = $("#reviveAdBtn");
+  btn.disabled = true;
+  const ok = await crazyRewardAd();
+  adBusy = false;
+  btn.disabled = false;
+  if (!ok) {
+    btn.hidden = true;
+    return toast("No ad is available right now.");
+  }
+  rewardUsed = true;
+  sound.unlock();
+  sound.startMusic();
+  game.revive();
+  showScreen("playing");
+}
+$("#againBtn").addEventListener("click", runAgain);
+$("#reviveAdBtn").addEventListener("click", reviveWithAd);
 $("#restartBtn").addEventListener("click", startRun);
 $("#resumeBtn").addEventListener("click", resumeGame);
 $("#homeBtn").addEventListener("click", goHome);
@@ -896,7 +932,9 @@ codeForm.addEventListener("submit", async (e) => {
 
 if (coarse) $("#hint").textContent = "Tap to jump, swipe down to duck, flame button to breathe fire.";
 refreshTitle();
+crazyStripWeb();
+crazyInit((on) => sound.setHush(on)).then(crazyLoaded);
 
-if (import.meta.env.PROD && import.meta.env.MODE !== "itch" && "serviceWorker" in navigator) {
+if (import.meta.env.MODE === "production" && "serviceWorker" in navigator) {
   addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 }

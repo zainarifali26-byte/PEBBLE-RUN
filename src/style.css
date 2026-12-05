@@ -1508,3 +1508,17 @@ input {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* CrazyGames build: nothing that leads out of the game (see src/crazy.js) */
+.crazy [data-web-only] {
+  display: none !important;
+}
+/* game cards step aside while an ad plays, so nothing covers it */
+.crazy-ad .screen--dim:not([hidden]),
+.crazy-ad .sheet:not([hidden]),
+.crazy-ad dialog[open] {
+  visibility: hidden;
+}
+.crazy-ad dialog::backdrop {
+  opacity: 0;
+}
