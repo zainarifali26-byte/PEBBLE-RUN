@@ -58,7 +58,13 @@ self.addEventListener("fetch", (e) => {
 function crazySdk() {
   return {
     name: "crazygames-sdk",
-    transformIndexHtml: () => [{ tag: "script", attrs: { src: "https://sdk.crazygames.com/crazygames-sdk-v3.js" }, injectTo: "head-prepend" }],
+    transformIndexHtml: {
+      order: "pre",
+      handler: (html) => ({
+        html: html.replace('src="/src/main.js"', 'src="/src/crazy-entry.js"'),
+        tags: [{ tag: "script", attrs: { src: "https://sdk.crazygames.com/crazygames-sdk-v3.js" }, injectTo: "head-prepend" }],
+      }),
+    },
   };
 }
 

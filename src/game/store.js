@@ -1,5 +1,6 @@
 // Progress and settings, saved in this browser only (localStorage). Every access is guarded,
 // so private windows or blocked storage just mean progress isn't kept.
+import { storage } from "../crazy.js";
 const KEY = "pebble-run:v1";
 
 export function defaults() {
@@ -20,7 +21,7 @@ export function defaults() {
 export function load() {
   const def = defaults();
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = storage.getItem(KEY);
     if (!raw) return def;
     const d = JSON.parse(raw);
     return { ...def, ...d, settings: { ...def.settings, ...(d.settings || {}) } };
@@ -31,7 +32,7 @@ export function load() {
 
 export function save(data) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(data));
+    storage.setItem(KEY, JSON.stringify(data));
   } catch {
     /* storage unavailable */
   }

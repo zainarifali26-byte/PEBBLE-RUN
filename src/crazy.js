@@ -9,11 +9,22 @@ let playing = false;
 let adOn = false;
 let platformMute = false;
 let hush = () => {};
+let started = null;
 
-/** Starts the SDK. `setHush(on)` silences the game (used during ads and for the platform mute). */
-export async function crazyInit(setHush) {
-  if (!isCrazy) return;
-  hush = setHush;
+/** Starts the SDK (once; later calls join the same start). `setHush(on)` silences the game (used during
+ * ads and for the platform mute). The CrazyGames entry (crazy-entry.js) starts it before the game loads,
+ * so saved progress can come from the SDK's Data module. */
+export function crazyInit(setHush) {
+  if (!isCrazy) return Promise.resolve();
+  if (setHush) {
+    hush = setHush;
+    hush(platformMute || adOn);
+  }
+  if (!started) started = start();
+  return started;
+}
+
+async function start() {
   const s = window.CrazyGames?.SDK;
   if (!s) return;
   try {
@@ -114,3 +125,32 @@ export function crazyStripWeb() {
   // links to other sites are taken out of the page, not only hidden
   document.querySelectorAll('a[href^="http"]').forEach((a) => a.remove());
 }
+
+/** Where progress is saved: the SDK Data module on CrazyGames (synced to the player's CrazyGames
+ * account), localStorage everywhere else. Same API as localStorage. */
+export const storage = {
+  getItem(key) {
+    try {
+      if (sdk?.data) return sdk.data.getItem(key);
+    } catch {
+      /* fall back to this device */
+    }
+    return localStorage.getItem(key);
+  },
+  setItem(key, value) {
+    try {
+      if (sdk?.data) return sdk.data.setItem(key, value);
+    } catch {
+      /* fall back to this device */
+    }
+    localStorage.setItem(key, value);
+  },
+  removeItem(key) {
+    try {
+      if (sdk?.data) return sdk.data.removeItem(key);
+    } catch {
+      /* fall back to this device */
+    }
+    localStorage.removeItem(key);
+  },
+};
